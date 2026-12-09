@@ -129,7 +129,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.4</small></h1>
+  <h1>ムービーつなぎ<small>v0.5</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -1537,9 +1537,18 @@ function drawPreview(){
   if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
   const cur = clipAt(S.t);
   if (!cur){ cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); return; }
-  const o = clipEls.get(cur.c.id), v = o && o.v;
-  if (v && v.readyState >= 2) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, cur.c);
-  else { cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); }
+  const c = cur.c, m = media(c.mediaId), o = clipEls.get(c.id), v = o && o.v;
+  const ready = v && v.readyState >= 2;
+  // 再生中は video 要素をそのまま。まだ出せないときは直前のコマを残す（黒くしない）
+  if (S.playing){ if (ready) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); return; }
+  const src = c.in + (S.t - cur.start) * c.speed;
+  const settled = ready && !v.seeking && Math.abs(v.currentTime - src) < 0.6 / (m.fps || 30);
+  if (settled){ compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); if (document.body.classList.contains('scrubbing')) FC.request(m, src, c); return; }
+  // 頭出しが追いつくまでは、ためておいたコマで見せる
+  const fr = FC.get(m, src);
+  if (fr) compose(cx, cv.width, cv.height, fr.bmp, fr.bmp.width, fr.bmp.height, fr.rot, c);
+  else if (ready && !v.seeking) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c);
+  FC.request(m, src, c);
 }
 function tick(){
   if (S.playing){
@@ -1705,6 +1714,86 @@ async function* playFrames(m, a, b, rate){
     for (const x of q) x.close();
   }
 }
+/* ---------- スクラブ用のコマのため置き ----------
+   再生ヘッドのまわりを直接読んで解読し、プレビュー用の小さい画像にしてためておく。
+   ためた範囲の中なら、ドラッグした分だけすぐコマが出る。範囲の外は読み足す */
+const FC = {
+  map: new Map(), count: 0, MAX: 240, LONG: 640, job: null, stamp: 0,
+  ranges(m){ let r = this.map.get(m.id); if (!r){ r = []; this.map.set(m.id, r); } return r; },
+  covers(r, s){ const f = r.frames; return f.length && s >= r.a - 1e-3 && s < (r.done ? r.b : f[f.length-1].t + 1.5 / (r.fps || 30)); },
+  get(m, s){
+    for (const r of this.map.get(m.id) || []){
+      if (!this.covers(r, s)) continue;
+      const f = r.frames; let lo = 0, hi = f.length - 1;
+      while (lo < hi){ const mid = (lo + hi + 1) >> 1; if (f[mid].t <= s + 1e-4) lo = mid; else hi = mid - 1; }
+      r.used = ++this.stamp;
+      return f[lo];
+    }
+    return null;
+  },
+  request(m, s, c){
+    if (m.noFC) return;
+    const rs = this.ranges(m), hit = rs.find(r => this.covers(r, s));
+    if (hit){
+      // 動かしている向きに、隣の区間も先に読んでおく
+      if (!this.job && document.body.classList.contains('scrubbing')){
+        const dir = scrub.v < -0.05 ? -1 : 1, s2 = dir > 0 ? hit.b + 0.02 : hit.a - 0.02;
+        if (hit.done && s2 >= c.in && s2 < c.out && !rs.some(r => this.covers(r, s2))) this.start(m, s2);
+      }
+      return;
+    }
+    if (this.job){
+      if (this.job.m === m && s >= this.job.a - 1e-3 && s < this.job.b) return;   // いま読んでいる区間
+      this.job.cancel = true;
+    }
+    this.start(m, s);
+  },
+  async start(m, s){
+    if (this.job && !this.job.cancel) return;
+    const job = {m, a: s, b: s, cancel: false};
+    this.job = job;
+    try {
+      const dm = await demux(m);
+      if (!dm || !dm.editOK || !(await decoderOK(dm))){ m.noFC = true; return; }
+      const P = dm.pres; let k = dm.keysByPres[0], next = null;
+      for (const i of dm.keysByPres){ if (P[i] <= s + 1e-4) k = i; else { next = i; break; } }
+      const a = P[k], b = Math.min(next != null ? P[next] : dm.endPres, Math.max(s, a) + 2.5);
+      job.a = a; job.b = b;
+      const r = {a, b, frames: [], done: false, fps: dm.fps, used: ++this.stamp};
+      this.ranges(m).push(r);
+      const kk = this.LONG / Math.max(m.w, m.h, 1);
+      const it = decodeFrames(m, dm, a, b);
+      try {
+        for await (const fr of it){
+          if (job.cancel){ fr.close(); break; }
+          if (fr.t >= a - 1e-3 && fr.t < b){
+            const w = Math.max(2, Math.round(fr.sw * kk)), h = Math.max(2, Math.round(fr.sh * kk));
+            try {
+              const bmp = await createImageBitmap(fr.src, {resizeWidth: w, resizeHeight: h, resizeQuality: 'medium'});
+              const f = r.frames; let i = f.length; while (i > 0 && f[i-1].t > fr.t) i--;
+              f.splice(i, 0, {t: fr.t, bmp, rot: dm.rot}); this.count++;
+            } catch(e){}
+          }
+          fr.close();
+          if (fr.t >= b) break;
+        }
+      } finally { try { await it.return(); } catch(e){} }
+      if (job.cancel){ if (r.frames.length){ r.b = r.frames[r.frames.length-1].t + 1 / (dm.fps || 30); r.done = true; } else this.drop(m, r); }
+      else r.done = true;
+      this.trim();
+    } catch(e){ console.warn('コマのため置き', e); }
+    finally { if (this.job === job) this.job = null; }
+  },
+  drop(m, r){ const rs = this.map.get(m.id); const i = rs.indexOf(r); if (i >= 0) rs.splice(i, 1); for (const f of r.frames){ f.bmp.close(); this.count--; } },
+  trim(){
+    while (this.count > this.MAX){
+      let old = null, om = null;
+      for (const [id, rs] of this.map) for (const r of rs) if (r.done && (!old || r.used < old.used)){ old = r; om = id; }
+      if (!old) break;
+      this.drop({id: om}, old);
+    }
+  },
+};
 async function openFrames(m, a, b, speed){
   const dm = await demux(m);
   if (dm && dm.editOK && await decoderOK(dm)) return decodeFrames(m, dm, a, b);
