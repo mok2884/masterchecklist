@@ -105,7 +105,10 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .h.l{left:0}.h.r{right:0}
 .h:hover{background:rgba(255,255,255,.25)}
 #playhead{position:absolute;top:0;bottom:0;width:1px;background:var(--red);pointer-events:none;z-index:5}
-#playhead::before{content:"";position:absolute;top:0;left:-5px;border:5px solid transparent;border-top:7px solid var(--red)}
+#playhead::before{content:"";position:absolute;top:0;left:-6px;border:6px solid transparent;border-top:9px solid var(--red)}
+#playhead .grab{position:absolute;top:0;bottom:0;left:-6px;width:13px;pointer-events:auto;cursor:ew-resize}
+#playhead:has(.grab:hover),body.scrubbing #playhead{width:3px;margin-left:-1px;box-shadow:0 0 6px rgba(255,82,82,.7)}
+body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 #markRange{position:absolute;top:0;bottom:0;background:var(--mark);border-left:1px solid #ffc400;border-right:1px solid #ffc400;pointer-events:none;z-index:4;display:none}
 #insMark{position:absolute;width:3px;background:#fff;z-index:6;display:none;pointer-events:none}
 #snapLine{position:absolute;top:0;bottom:0;width:1px;background:#ffe066;z-index:6;display:none;pointer-events:none}
@@ -126,7 +129,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.3</small></h1>
+  <h1>ムービーつなぎ<small>v0.4</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -223,7 +226,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div class="trackbg" id="bgV"></div><div class="trackbg" id="bgA"></div>
       <div id="vTrack"></div><div id="aTrack"></div>
       <div id="markRange"></div><div id="insMark"></div><div id="snapLine"></div>
-      <div id="playhead"></div>
+      <div id="playhead" title="つかんでドラッグ：映像と音を追いかけながら位置を探す（スクラブ）"><div class="grab"></div></div>
     </div></div>
   </div>
 </div>
@@ -649,7 +652,7 @@ async function runDecode(){
     const m = decodeQ.shift();
     if (m.file.size > 1.5e9) continue;
     const buf = await getBuffer(m);
-    if (buf){ m.peaks = makePeaks(buf); m.hops = kHops(buf); if (m.kind === 'video' && m.duration > 1200) m.buf = null; }
+    if (buf){ m.peaks = makePeaks(buf); m.hops = kHops(buf); if (m.kind === 'video' && m.duration > 1200){ m.scrubCopy = makeScrubCopy(buf); m.buf = null; } }
     renderTL(); renderBin();
     if (S.sel && findSel() && findSel().mediaId === m.id) renderInsp();
   }
@@ -961,6 +964,7 @@ function renderInsp(){
         <kbd>Space</kbd><b>再生／停止</b>
         <kbd>← →</kbd><b>1コマ（Shift で 1秒）</b>
         <kbd>↑ ↓</kbd><b>前後のつなぎ目へ</b>
+        <kbd>赤い線</kbd><b>ドラッグで映像と音を追いかけて探す（スクラブ）。速さは拡大率で調整</b>
         <kbd>S</kbd><b>再生位置で分割</b>
         <kbd>Q</kbd><b>クリップの頭〜再生位置を削除</b>
         <kbd>W</kbd><b>再生位置〜お尻を削除</b>
@@ -1123,6 +1127,7 @@ function showSnap(t){ const s = $('#snapLine'); if (t == null) s.style.display =
 
 tlinner.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
+  if (e.target.closest('#playhead')){ startScrub(e); return; }   // 赤い線をつかんだらスクラブ（クリップの上でも）
   const clipEl = e.target.closest('.clip'), aEl = e.target.closest('.aclip');
   const handle = e.target.classList.contains('h') ? (e.target.classList.contains('l') ? 'l' : 'r') : null;
   const x0 = e.clientX, before = snap();
@@ -1202,11 +1207,98 @@ tlinner.addEventListener('pointerdown', e => {
     });
     return;
   }
-  const wasPlaying = S.playing; stopPlay();
   if (S.sel){ S.sel = null; S.cropEdit = null; render(); }
-  seekTo(tAtX(e.clientX));
-  drag(e, ev => seekTo(tAtX(ev.clientX)), () => { if (wasPlaying) startPlay(); });
+  startScrub(e);
 });
+
+/* ---------- スクラブ: 再生位置をドラッグして、映像と音を追いかけながら探す ----------
+   音はテープを手で回したのと同じ：動かす速さで再生速度が変わり、速いと高く、遅いと低く、止めると止まる */
+const scrub = {node:null, out:null, on:false, target:0, h:0, v:0, amp:0, segs:[]};
+function makeScrubCopy(buf){            // 長い素材用：スクラブの音だけに使う軽いコピー（モノラル 24kHz）
+  const sr = buf.sampleRate, k = Math.max(1, Math.round(sr / 24000)), n = Math.floor(buf.length / k);
+  const chs = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) chs.push(buf.getChannelData(c));
+  const d = new Int16Array(n);
+  for (let i = 0; i < n; i++){ let s = 0; for (const ch of chs) for (let j = 0; j < k; j++) s += ch[i*k + j]; d[i] = clamp(s / (k * chs.length), -1, 1) * 32767; }
+  return {L:d, R:d, sr: sr / k, scale: 1/32767};
+}
+function scrubSource(m){
+  if (m.buf){ const L = m.buf.getChannelData(0); return {L, R: m.buf.numberOfChannels > 1 ? m.buf.getChannelData(1) : L, sr: m.buf.sampleRate, scale: 1}; }
+  return m.scrubCopy || null;
+}
+function scrubBuildSegs(){
+  const segs = [];
+  for (const o of layout()){
+    const c = o.c, m = media(c.mediaId); if (c.mute || c.gain <= 0 || m.noAudio) continue;
+    const src = scrubSource(m); if (!src) continue;
+    segs.push({t0:o.start, t1:o.end, s0:c.in, k:c.speed, g:c.gain, ...src});
+  }
+  for (const a of S.audios){
+    const m = media(a.mediaId), src = scrubSource(m); if (!src || a.gain <= 0) continue;
+    segs.push({t0:a.start, t1:a.start + a.out - a.in, s0:a.in, k:1, g:a.gain, ...src});
+  }
+  scrub.segs = segs;
+}
+function scrubAudioOn(t){
+  ensureActx(); if (!actx) return;
+  scrubBuildSegs();
+  scrub.h = scrub.target = t; scrub.v = 0; scrub.on = true;
+  if (scrub.node) return;
+  const SRo = actx.sampleRate, MAXV = 16;              // 最大で実時間の 16 倍まで追いかける
+  const node = actx.createScriptProcessor(1024, 0, 2), out = actx.createGain();
+  out.gain.value = 0.9; node.connect(out).connect(actx.destination);
+  node.onaudioprocess = e => {
+    const oL = e.outputBuffer.getChannelData(0), oR = e.outputBuffer.getChannelData(1), n = oL.length;
+    const lo = Math.min(scrub.h, scrub.target) - 0.5, hi = Math.max(scrub.h, scrub.target) + 0.5;
+    const segs = scrub.segs.filter(s => s.t1 > lo && s.t0 < hi);
+    const follow = 1 / 0.045, sm = 1 - Math.exp(-1 / (0.012 * SRo)), am = 1 - Math.exp(-1 / (0.008 * SRo));
+    let h = scrub.h, v = scrub.v, amp = scrub.amp;
+    for (let i = 0; i < n; i++){
+      const vd = clamp((scrub.target - h) * follow, -MAXV, MAXV);
+      v += (vd - v) * sm; h += v / SRo;
+      const at = scrub.on && Math.abs(v) > 0.04 ? Math.min(1, Math.abs(v) * 4) : 0;
+      amp += (at - amp) * am;
+      let l = 0, r = 0;
+      if (amp > 1e-4) for (const s of segs){
+        if (h < s.t0 || h >= s.t1) continue;
+        const p = (s.s0 + (h - s.t0) * s.k) * s.sr, j = p | 0, f = p - j;
+        if (j < 0 || j + 1 >= s.L.length) continue;
+        l += (s.L[j] + (s.L[j+1] - s.L[j]) * f) * s.scale * s.g;
+        r += (s.R[j] + (s.R[j+1] - s.R[j]) * f) * s.scale * s.g;
+      }
+      oL[i] = clamp(l * amp, -1, 1); oR[i] = clamp(r * amp, -1, 1);
+    }
+    scrub.h = h; scrub.v = v; scrub.amp = amp;
+    if (!scrub.on && amp < 1e-4){ setTimeout(scrubAudioOff, 0); }
+  };
+  scrub.node = node; scrub.out = out;
+}
+function scrubAudioOff(){
+  if (scrub.on || !scrub.node) return;
+  try { scrub.node.disconnect(); scrub.out.disconnect(); } catch(e){}
+  scrub.node = null; scrub.out = null;
+}
+function startScrub(e){
+  const wasPlaying = S.playing; stopPlay();
+  e.preventDefault();
+  document.body.classList.add('scrubbing');
+  let cx0 = e.clientX;
+  seekTo(tAtX(cx0)); scrubAudioOn(S.t);
+  // 端まで来たら、タイムラインを送りながら続けられる
+  let edgeTimer = null;
+  const edge = () => {
+    const r = tlwrap.getBoundingClientRect(); let d = 0;
+    if (cx0 > r.right - 24) d = Math.min(40, (cx0 - (r.right - 24)) * 0.8);
+    else if (cx0 < r.left + 24 && tlwrap.scrollLeft > 0) d = -Math.min(40, ((r.left + 24) - cx0) * 0.8);
+    if (d){ tlwrap.scrollLeft += d; drawRuler(); seekTo(tAtX(cx0)); scrub.target = S.t; }
+  };
+  edgeTimer = setInterval(edge, 30);
+  drag(e, ev => { cx0 = ev.clientX; seekTo(tAtX(cx0)); scrub.target = S.t; }, () => {
+    clearInterval(edgeTimer);
+    document.body.classList.remove('scrubbing');
+    scrub.on = false;
+    if (wasPlaying) startPlay();
+  });
+}
 function drag(e, move, up){
   const mv = ev => move(ev);
   const u = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', u); window.removeEventListener('pointercancel', u); up(ev); };
