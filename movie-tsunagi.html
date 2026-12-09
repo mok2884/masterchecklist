@@ -11,7 +11,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif}
-body{display:grid;grid-template-rows:auto 1fr auto;height:100vh;overflow:hidden}
+body{display:grid;grid-template-rows:auto minmax(120px,1fr) 7px auto;height:100vh;overflow:hidden}
 button,select,input{font:inherit;color:var(--text)}
 button{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:#566070;background:#2d323a}
@@ -27,12 +27,12 @@ kbd{font:11px ui-monospace,Consolas,monospace;background:#2b3038;border:1px soli
 header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:15px;margin:0 10px 0 0;font-weight:600;letter-spacing:.02em}
 header h1 small{color:var(--dim);font-weight:400;margin-left:6px;font-size:11px}
-header .grp{display:flex;align-items:center;gap:6px}
+header .grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 header .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
 header .sp{flex:1}
 header .lbl{color:var(--dim);font-size:12px}
 
-#main{display:grid;grid-template-columns:230px minmax(0,1fr) 270px;min-height:0}
+#main{display:grid;grid-template-columns:230px minmax(0,1fr) 280px;min-height:0}
 #bin,#insp{background:var(--panel);overflow:auto;padding:10px;min-height:0}
 #bin{border-right:1px solid var(--line)}
 #insp{border-left:1px solid var(--line)}
@@ -50,12 +50,20 @@ body.dragging #drop{border-color:var(--acc);color:var(--text)}
 #viewer{display:flex;flex-direction:column;min-height:0;min-width:0}
 #stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:10px;background:#0b0c0e;position:relative}
 #cv{max-width:100%;max-height:100%;background:#000;box-shadow:0 0 0 1px #2a2f37}
+#cv.crop{cursor:crosshair;box-shadow:0 0 0 2px #ffc400}
 #emptyMsg{position:absolute;color:var(--dim);text-align:center;line-height:1.9;pointer-events:none}
+#cropMsg{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #ffc400;color:#ffe08a;padding:4px 12px;border-radius:5px;font-size:12px;display:none}
 #transport{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
 #transport .tc{font:15px ui-monospace,Consolas,monospace;margin-left:8px;letter-spacing:.03em}
 #transport .tc span{color:var(--dim)}
 #transport .sp{flex:1}
+#transport .info{color:var(--dim);font-size:12px}
 #play{min-width:70px}
+
+#split{background:var(--panel);border-top:1px solid var(--line);cursor:ns-resize;position:relative}
+#split::after{content:"";position:absolute;left:50%;top:2px;width:40px;height:3px;margin-left:-20px;border-radius:2px;background:#4a515d}
+#split:hover::after,body.resizing #split::after{background:var(--acc)}
+body.resizing{cursor:ns-resize;user-select:none}
 
 .row{margin:0 0 10px}
 .row>.k{color:var(--dim);font-size:12px;margin-bottom:3px}
@@ -64,9 +72,11 @@ body.dragging #drop{border-color:var(--acc);color:var(--text)}
 .note{color:var(--dim);font-size:12px;line-height:1.6}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:12px;color:var(--dim);margin-top:6px}
 .keys b{font-weight:400;color:var(--text)}
+.crops{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 6px;align-items:center;font-size:12px;color:var(--dim)}
+.crops input{width:70px}
 hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 
-#tl{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;height:240px}
+#tl{background:var(--panel);display:flex;flex-direction:column;height:240px}
 #tlbar{display:flex;align-items:center;gap:6px;padding:5px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #tlbar .sp{flex:1}
 #tlbar .lbl{color:var(--dim);font-size:12px}
@@ -84,8 +94,10 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .clip.drag{opacity:.45}
 .clip .thumbs{position:absolute;left:0;right:0;top:16px;height:34px;background-repeat:repeat-x;background-size:auto 100%;opacity:.85;pointer-events:none}
 .clip .nm,.aclip .nm{position:absolute;left:0;right:0;top:0;font-size:11px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:rgba(0,0,0,.25)}
-.clip .badge{position:absolute;right:4px;bottom:3px;font-size:10px;background:rgba(0,0,0,.55);padding:0 4px;border-radius:3px;pointer-events:none}
+.clip .badges{position:absolute;left:4px;right:4px;bottom:3px;display:flex;gap:3px;flex-wrap:wrap;pointer-events:none}
+.clip .badge{font-size:10px;background:rgba(0,0,0,.6);padding:0 4px;border-radius:3px}
 .clip .badge.mute{color:#ffb3b3}
+.clip .badge.ref{color:#ffe08a}
 .clip canvas,.aclip canvas{position:absolute;left:0;bottom:1px;width:100%;pointer-events:none}
 .clip canvas{height:30px}
 .aclip canvas{height:44px}
@@ -102,17 +114,19 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 #toast.show{opacity:1}
 
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40}
-#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;width:420px;max-width:92vw}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;width:440px;max-width:94vw;max-height:94vh;overflow:auto}
+#modal.wide .box{width:auto;min-width:440px}
 #modal h3{margin:0 0 10px;font-size:15px}
 #prog{height:8px;background:#111;border-radius:4px;overflow:hidden;margin:10px 0}
 #prog div{height:100%;width:0;background:var(--acc);transition:width .2s}
 #modal .stage{color:var(--dim);font-size:12px;min-height:18px}
+#mVideo{display:none;max-width:min(960px,88vw);max-height:70vh;background:#000;margin-top:8px}
 #modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.2</small></h1>
+  <h1>ムービーつなぎ<small>v0.3</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -123,21 +137,22 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div class="grp">
     <span class="lbl">出力</span>
     <select id="outRes" title="出力サイズ">
+      <option value="ref" selected>基準クリップに合わせる</option>
       <option value="1920x1080">1920×1080 (横)</option>
       <option value="1280x720">1280×720 (横)</option>
       <option value="3840x2160">3840×2160 (4K)</option>
       <option value="1080x1920">1080×1920 (縦)</option>
       <option value="1080x1080">1080×1080 (正方形)</option>
-      <option value="auto">最初のクリップに合わせる</option>
     </select>
     <select id="outFps" title="フレームレート">
-      <option>23.976</option><option>24</option><option>25</option><option>29.97</option><option selected>30</option><option>50</option><option>59.94</option><option>60</option>
+      <option value="ref" selected>基準クリップの fps</option>
+      <option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option>
     </select>
-    <select id="outFit" title="大きさの違う映像の収め方">
-      <option value="fit">全体を収める (黒帯)</option>
+    <select id="outFit" title="画角の違う映像の収め方">
+      <option value="blur">全体を収める (余白はぼかし)</option>
       <option value="fill">画面いっぱい (はみ出しを切る)</option>
     </select>
-    <select id="outQ" title="画質">
+    <select id="outQ" title="画質（作り直す部分）">
       <option value="0.06">軽め</option>
       <option value="0.12" selected>標準</option>
       <option value="0.22">高画質</option>
@@ -165,6 +180,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <section id="viewer">
     <div id="stage"><canvas id="cv" width="960" height="540"></canvas>
       <div id="emptyMsg">映像ファイルを読み込むと、読み込んだ順につながります。<br>音声ファイルは再生位置に置かれます。</div>
+      <div id="cropMsg">切り抜き：残したい範囲をドラッグ。終わったら右の「決定」</div>
     </div>
     <div id="transport">
       <button id="bHome" title="先頭へ (Home)">⏮</button>
@@ -174,10 +190,12 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <button id="bEnd" title="最後へ (End)">⏭</button>
       <div class="tc" id="tc">00:00:00:00 <span>/ 00:00:00:00</span></div>
       <div class="sp"></div>
+      <div class="info" id="outInfo"></div>
     </div>
   </section>
   <aside id="insp"></aside>
 </div>
+<div id="split" title="ドラッグでタイムラインの高さを変える（ダブルクリックで元に戻す）"></div>
 
 <div id="tl">
   <div id="tlbar">
@@ -194,8 +212,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     <button id="bLevel" title="すべてのクリップと差し替え音声の音量を、上の「音量の目標」にそろえます">音量をそろえる</button>
     <button id="bMuteAll" title="すべてのクリップの元の音声をオフ／オン">映像の音声を全部オフ</button>
     <span class="lbl" style="margin-left:6px">表示</span>
-    <button id="zOut" title="縮小 (-)">−</button>
-    <button id="zIn" title="拡大 (+)">＋</button>
+    <button id="zOut" title="縮小 (-)　Ctrl+ホイールでも">−</button>
+    <button id="zIn" title="拡大 (+)　Ctrl+ホイールでも">＋</button>
     <button id="zFit" title="全体を表示">全体</button>
   </div>
   <div id="tlbody">
@@ -215,33 +233,47 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <h3 id="mTitle">書き出し中</h3>
   <div class="stage" id="mStage"></div>
   <div id="prog"><div></div></div>
-  <div class="note" id="mNote">書き出し中は、このタブを前面に出したままにしてください（裏に回すと止まります）。</div>
+  <video id="mVideo" controls loop playsinline></video>
+  <div class="note" id="mNote"></div>
   <div class="btns"><button id="mCancel">中止</button><button id="mClose" class="pri" style="display:none">閉じる</button></div>
 </div></div>
 
 <script>
 'use strict';
 /* ====================================================================
-   ムービーつなぎ — 映像をつないで、切って、音声を差し替えて、速度を変える
-   HTML 1枚。外部ライブラリなし。Chrome / Edge 用 (WebCodecs で書き出し)
+   ムービーつなぎ v0.3
+   映像をつないで、切って、音声を差し替えて、速度を変える。HTML 1枚、外部ライブラリなし。
+   Chrome / Edge 用 (WebCodecs で読み書き)
    ==================================================================== */
 
 const $ = s => document.querySelector(s);
 const SR = 48000;                       // 書き出しの音声サンプリング周波数
+const VTS = 90000;                      // 書き出しの映像タイムスケール
 const FPS = {'23.976':[24000,1001],'24':[24,1],'25':[25,1],'29.97':[30000,1001],'30':[30,1],'50':[50,1],'59.94':[60000,1001],'60':[60,1]};
 const TRACK = {rulerH:22, vTop:26, vH:84, aTop:116, aH:64};
+const NOCROP = {l:0, t:0, r:0, b:0};
 
 const S = {
-  media: [], clips: [], audios: [], sel: null,
+  media: [], clips: [], audios: [], sel: null, refId: null, cropEdit: null,
   t: 0, playing: false, pps: 40, markIn: null, markOut: null,
-  out: {res:'1920x1080', fps:'30', fit:'fit', q:0.12, lufs:-24, norm:true},
+  out: {res:'ref', fps:'ref', fit:'blur', q:0.12, lufs:-24, norm:true},
 };
 let uid = 1;
 
 /* ---------- 小物 ---------- */
 const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
 const media = id => S.media.find(m => m.id === id);
-const fpsv = () => { const [n,d] = FPS[S.out.fps]; return n/d; };
+const nextTick = () => new Promise(r => setTimeout(r, 0));
+function refClip(){ return S.clips.find(c => c.id === S.refId) || S.clips[0] || null; }
+function fpsKey(){
+  if (S.out.fps !== 'ref') return S.out.fps;
+  const c = refClip(), m = c && media(c.mediaId), f = m && m.fps;
+  if (!f) return '30';
+  let best = '30', bd = Infinity;
+  for (const k in FPS){ const [n,d] = FPS[k], d2 = Math.abs(n/d - f); if (d2 < bd){ bd = d2; best = k; } }
+  return best;
+}
+const fpsv = () => { const [n,d] = FPS[fpsKey()]; return n/d; };
 const frameDur = () => 1 / fpsv();
 function tc(t){
   const f = fpsv(), nf = Math.round(f);
@@ -264,6 +296,7 @@ function once(el, ev, ms=15000){
     el.addEventListener(ev, ok); el.addEventListener('error', ng);
   });
 }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 /* ---------- タイムラインの並び ---------- */
 function clipDur(c){ return (c.out - c.in) / c.speed; }
@@ -279,11 +312,17 @@ function clipAt(t, L = layout()){
   return null;
 }
 function fitOf(c){ return c.fit || S.out.fit; }
+function hasCrop(c){ const k = c.crop; return !!k && (k.l > 1e-4 || k.t > 1e-4 || k.r > 1e-4 || k.b > 1e-4); }
+function effDims(c){          // 切り抜きと回転をしたあとの大きさ
+  const m = media(c.mediaId), k = c.crop || NOCROP;
+  const w = m.w * (1 - k.l - k.r), h = m.h * (1 - k.t - k.b);
+  return (c.rot || 0) % 180 ? [h, w] : [w, h];
+}
 function outSize(){
   let w, h;
-  if (S.out.res === 'auto'){
-    const c = S.clips[0], m = c && media(c.mediaId);
-    w = m ? m.w : 1920; h = m ? m.h : 1080;
+  if (S.out.res === 'ref'){
+    const c = refClip();
+    if (c){ [w, h] = effDims(c); } else { w = 1920; h = 1080; }
     const big = Math.max(w,h); if (big > 3840){ const k = 3840/big; w*=k; h*=k; }
   } else [w, h] = S.out.res.split('x').map(Number);
   return [Math.max(2, Math.round(w/2)*2), Math.max(2, Math.round(h/2)*2)];
@@ -291,10 +330,10 @@ function outSize(){
 
 /* ---------- 元に戻す ---------- */
 const undoS = [], redoS = [];
-const snap = () => JSON.stringify({c:S.clips, a:S.audios});
-function restore(s){ const o = JSON.parse(s); S.clips = o.c; S.audios = o.a; if (S.sel && !findSel()) S.sel = null; }
+const snap = () => JSON.stringify({c:S.clips, a:S.audios, r:S.refId});
+function restore(s){ const o = JSON.parse(s); S.clips = o.c; S.audios = o.a; S.refId = o.r ?? null; if (S.sel && !findSel()) S.sel = null; if (S.cropEdit && !S.clips.some(c => c.id === S.cropEdit)) S.cropEdit = null; }
 function pushUndo(before){ if (before !== snap()){ undoS.push(before); if (undoS.length > 300) undoS.shift(); redoS.length = 0; } }
-function edit(fn){ const b = snap(); fn(); pushUndo(b); S.t = clamp(S.t, 0, totalDur()); render(); }
+function edit(fn){ const b = snap(); fn(); if (S.refId != null && !S.clips.some(c => c.id === S.refId)) S.refId = null; pushUndo(b); S.t = clamp(S.t, 0, totalDur()); render(); }
 function undo(){ if(!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); }
 function redo(){ if(!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); }
 function findSel(){
@@ -303,7 +342,6 @@ function findSel(){
 }
 
 /* ---------- 音声トラックを映像と一緒に詰める ---------- */
-// delta<0: [at, at-delta] を削って後ろを詰める。delta>0: at に隙間をあけて後ろをずらす
 function rippleAudio(at, delta){
   if (!$('#link').checked || Math.abs(delta) < 1e-6) return;
   const res = [];
@@ -335,14 +373,14 @@ function shiftAudioAfter(at, delta){
 }
 
 /* ---------- 編集操作 ---------- */
-function newClip(m){ return {id:uid++, mediaId:m.id, in:0, out:m.duration, speed:1, mute:false, gain:1, fit:null}; }
-function splitClipAt(t){            // 編集の中身だけ (edit で包んで使う)
+function newClip(m){ return {id:uid++, mediaId:m.id, in:0, out:m.duration, speed:1, mute:false, gain:1, fit:null, rot:0, crop:null, keepPitch:true, interp:false}; }
+function splitClipAt(t){
   const L = layout(); const o = clipAt(t, L);
   if (!o) return false;
   const eps = Math.min(0.02, frameDur()/2);
   if (t - o.start < eps || o.end - t < eps) return false;
   const c = o.c, src = c.in + (t - o.start) * c.speed;
-  const c2 = {...c, id: uid++, in: src};
+  const c2 = {...c, id: uid++, in: src, crop: c.crop ? {...c.crop} : null};
   c.out = src;
   S.clips.splice(S.clips.indexOf(c) + 1, 0, c2);
   return true;
@@ -355,7 +393,7 @@ function splitAudioAt(a, t){
   S.audios.splice(S.audios.indexOf(a) + 1, 0, b);
   return true;
 }
-function deleteRange(a, b){         // タイムラインの [a,b] を削って詰める
+function deleteRange(a, b){
   const ve = videoEnd();
   b = Math.min(b, ve); if (b - a < 1e-4) return false;
   splitClipAt(a); splitClipAt(b);
@@ -381,7 +419,7 @@ function doDelete(){
     edit(() => { S.audios = S.audios.filter(a => a !== sel); S.sel = null; });
   } else {
     const o = layout().find(o => o.c === sel);
-    edit(() => { S.clips = S.clips.filter(c => c !== sel); rippleAudio(o.start, -(o.end - o.start)); S.sel = null; S.t = Math.min(S.t, o.start); });
+    edit(() => { S.clips = S.clips.filter(c => c !== sel); rippleAudio(o.start, -(o.end - o.start)); S.sel = null; S.t = Math.min(S.t, o.start); if (S.cropEdit === sel.id) S.cropEdit = null; });
   }
 }
 function doQW(head){
@@ -398,7 +436,153 @@ function setSpeed(c, sp){
   sp = clamp(+sp || 1, 0.1, 8);
   const o = layout().find(o => o.c === c); if (!o) return;
   const oldD = o.end - o.start;
-  edit(() => { c.speed = sp; shiftAudioAfter(o.end, clipDur(c) - oldD); });
+  edit(() => { c.speed = sp; if (sp >= 1) c.interp = false; shiftAudioAfter(o.end, clipDur(c) - oldD); });
+}
+
+/* ====================================================================
+   MP4 / MOV を直接読む（moov の表だけ読み、中身は必要なときに読む）
+   ==================================================================== */
+async function readBytes(file, off, len){ return new Uint8Array(await file.slice(off, off + len).arrayBuffer()); }
+function* boxes(u8, start, end){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let p = start;
+  while (p + 8 <= end){
+    let sz = dv.getUint32(p); const type = String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]); let hl = 8;
+    if (sz === 1){ sz = Number(dv.getBigUint64(p+8)); hl = 16; } else if (sz === 0) sz = end - p;
+    if (sz < hl || p + sz > end) return;
+    yield {type, s:p+hl, e:p+sz};
+    p += sz;
+  }
+}
+function child(u8, b, type){ for (const x of boxes(u8, b.s, b.e)) if (x.type === type) return x; return null; }
+function bpath(u8, b, ...types){ let x = b; for (const t of types){ x = child(u8, x, t); if (!x) return null; } return x; }
+class Reader {                // 素材ファイルを大きめの窓で読む（同じ所を何度も読まない）
+  constructor(file){ this.f = file; this.off = 0; this.buf = null; }
+  async read(off, len){
+    if (!this.buf || off < this.off || off + len > this.off + this.buf.length){
+      const wl = Math.max(len, 8 << 20);
+      this.buf = new Uint8Array(await this.f.slice(off, Math.min(this.f.size, off + wl)).arrayBuffer());
+      this.off = off;
+    }
+    return this.buf.subarray(off - this.off, off - this.off + len);
+  }
+}
+async function demux(m){
+  if (m.dm !== undefined) return m.dm;
+  m.dm = null;
+  if (!/\.(mp4|m4v|mov)$/i.test(m.name) && !/mp4|quicktime/.test(m.file.type)) return null;
+  try { m.dm = await parseMP4(m.file); } catch(e){ console.warn('読めない MP4', m.name, e); m.dm = null; }
+  return m.dm;
+}
+async function parseMP4(file){
+  let off = 0, moov = null;
+  while (off + 8 <= file.size){
+    const h = await readBytes(file, off, 16), dv = new DataView(h.buffer);
+    let bs = dv.getUint32(0); const type = String.fromCharCode(h[4],h[5],h[6],h[7]); let hl = 8;
+    if (bs === 1){ bs = Number(dv.getBigUint64(8)); hl = 16; } else if (bs === 0) bs = file.size - off;
+    if (bs < 8) break;
+    if (type === 'moov'){ if (bs > 300e6) return null; moov = await readBytes(file, off + hl, bs - hl); break; }
+    off += bs;
+  }
+  if (!moov) return null;
+  const u8 = moov, dv = new DataView(u8.buffer);
+  const root = {s:0, e:u8.length};
+  for (const trak of boxes(u8, 0, u8.length)){
+    if (trak.type !== 'trak') continue;
+    const hdlr = bpath(u8, trak, 'mdia', 'hdlr');
+    if (!hdlr || String.fromCharCode(...u8.subarray(hdlr.s+8, hdlr.s+12)) !== 'vide') continue;
+    // 向き (tkhd の行列)
+    const tkhd = child(u8, trak, 'tkhd'), tv = u8[tkhd.s];
+    const mo = tkhd.s + (tv === 1 ? 52 : 40);
+    const ma = dv.getInt32(mo), mb = dv.getInt32(mo+4), mc = dv.getInt32(mo+12), md = dv.getInt32(mo+16);
+    let rot = 0;
+    if (ma === 0 && mb > 0 && mc < 0) rot = 90; else if (ma < 0 && md < 0) rot = 180; else if (ma === 0 && mb < 0 && mc > 0) rot = 270;
+    const mdhd = bpath(u8, trak, 'mdia', 'mdhd'), mv = u8[mdhd.s];
+    const ts = dv.getUint32(mdhd.s + (mv === 1 ? 20 : 12));
+    // 編集リスト（最初の空白と、表示の始まり）
+    let shift = 0, empty = 0, editOK = true;
+    const elst = bpath(u8, trak, 'edts', 'elst');
+    if (elst){
+      const ev = u8[elst.s], n = dv.getUint32(elst.s+4); let p = elst.s + 8; const ents = [];
+      for (let i = 0; i < n; i++){
+        if (ev === 1){ ents.push({d:Number(dv.getBigUint64(p)), mt:Number(dv.getBigInt64(p+8))}); p += 20; }
+        else { ents.push({d:dv.getUint32(p), mt:dv.getInt32(p+4)}); p += 12; }
+      }
+      const mvhd = child(u8, root, 'mvhd'), mts = dv.getUint32(mvhd.s + (u8[mvhd.s] === 1 ? 20 : 12));
+      let k = 0;
+      if (ents[0] && ents[0].mt === -1){ empty = ents[0].d / mts; k = 1; }
+      if (ents[k]) shift = ents[k].mt;
+      if (ents.length > k + 1) editOK = false;
+    }
+    const stbl = bpath(u8, trak, 'mdia', 'minf', 'stbl');
+    const stsd = child(u8, stbl, 'stsd'), ent = {s: stsd.s + 8 + 8, type: String.fromCharCode(...u8.subarray(stsd.s+12, stsd.s+16))};
+    ent.e = stsd.s + 8 + dv.getUint32(stsd.s + 8);
+    const codedW = dv.getUint16(ent.s + 24), codedH = dv.getUint16(ent.s + 26);
+    let desc = null, codec = ent.type, lenSize = 4, vcfg = null;
+    const cbox = child(u8, {s: ent.s + 78, e: ent.e}, /^hv/.test(codec) ? 'hvcC' : 'avcC');
+    if (cbox) desc = u8.slice(cbox.s, cbox.e);
+    if (desc && /^avc/.test(codec)){
+      lenSize = (desc[4] & 3) + 1;
+      const hx = n => n.toString(16).padStart(2,'0');
+      vcfg = {codec:`avc1.${hx(desc[1])}${hx(desc[2])}${hx(desc[3])}`, codedWidth:codedW, codedHeight:codedH, description:desc};
+    } else if (desc && /^hv|^he/.test(codec)){
+      lenSize = (desc[21] & 3) + 1;
+      vcfg = {codec:hevcString(codec, desc), codedWidth:codedW, codedHeight:codedH, description:desc};
+    }
+    // 表
+    const get = t => child(u8, stbl, t);
+    const stts = get('stts'), ctts = get('ctts'), stss = get('stss'), stsz = get('stsz'), stsc = get('stsc');
+    let stco = get('stco'), is64 = false; if (!stco){ stco = get('co64'); is64 = true; }
+    const n = dv.getUint32(stsz.s + 8), fixed = dv.getUint32(stsz.s + 4);
+    const size = new Uint32Array(n), offs = new Float64Array(n), dts = new Float64Array(n), cts = new Float64Array(n), dur = new Float64Array(n), key = new Uint8Array(n);
+    for (let i = 0; i < n; i++) size[i] = fixed || dv.getUint32(stsz.s + 12 + i*4);
+    { let p = stts.s + 8, i = 0, t = 0; const ne = dv.getUint32(stts.s + 4);
+      for (let e = 0; e < ne; e++){ const cnt = dv.getUint32(p), d = dv.getUint32(p+4); p += 8;
+        for (let j = 0; j < cnt && i < n; j++, i++){ dts[i] = t; dur[i] = d; t += d; } } }
+    for (let i = 0; i < n; i++) cts[i] = dts[i];
+    if (ctts){ let p = ctts.s + 8, i = 0; const ne = dv.getUint32(ctts.s + 4);
+      for (let e = 0; e < ne; e++){ const cnt = dv.getUint32(p), o = dv.getInt32(p+4); p += 8;
+        for (let j = 0; j < cnt && i < n; j++, i++) cts[i] = dts[i] + o; } }
+    if (stss){ const ne = dv.getUint32(stss.s + 4); for (let e = 0; e < ne; e++){ const k = dv.getUint32(stss.s + 8 + e*4) - 1; if (k < n) key[k] = 1; } }
+    else key.fill(1);
+    { const co64 = is64;
+      const nc = dv.getUint32(stco.s + 4), cofs = new Float64Array(nc);
+      for (let i = 0; i < nc; i++) cofs[i] = co64 ? Number(dv.getBigUint64(stco.s + 8 + i*8)) : dv.getUint32(stco.s + 8 + i*4);
+      const ne = dv.getUint32(stsc.s + 4), ents = [];
+      for (let e = 0; e < ne; e++){ const p = stsc.s + 8 + e*12; ents.push([dv.getUint32(p) - 1, dv.getUint32(p+4)]); }
+      let si = 0;
+      for (let e = 0; e < ents.length; e++){
+        const [fc, spc] = ents[e], lc = e + 1 < ents.length ? ents[e+1][0] : nc;
+        for (let ch = fc; ch < lc && si < n; ch++){ let o = cofs[ch]; for (let j = 0; j < spc && si < n; j++){ offs[si] = o; o += size[si]; si++; } }
+      }
+    }
+    const pres = new Float64Array(n);
+    let minPres = Infinity, maxPres = -Infinity;
+    for (let i = 0; i < n; i++){ pres[i] = (cts[i] - shift) / ts + empty; if (pres[i] < minPres) minPres = pres[i]; if (pres[i] > maxPres) maxPres = pres[i]; }
+    const keysByPres = []; for (let i = 0; i < n; i++) if (key[i]) keysByPres.push(i);
+    keysByPres.sort((a,b) => pres[a] - pres[b]);
+    const fps = n > 1 ? (n - 1) / Math.max(1e-6, maxPres - minPres) : 30;
+    const endPres = maxPres + (n ? dur[n-1] / ts : 0);
+    return {n, ts, size, offs, dts, cts, dur, key, pres, keysByPres, rot, codedW, codedH, codec, desc, lenSize, vcfg, editOK, fps, endPres,
+            dtsSec: i => (dts[i] - shift) / ts + empty};
+  }
+  return null;
+}
+function hevcString(type, d){
+  const space = d[1] >> 6, tier = (d[1] >> 5) & 1, prof = d[1] & 31;
+  let compat = ((d[2] << 24) | (d[3] << 16) | (d[4] << 8) | d[5]) >>> 0, rev = 0;
+  for (let i = 0; i < 32; i++){ rev = (rev << 1) | (compat & 1); compat >>>= 1; }
+  const level = d[12];
+  const cons = [d[6],d[7],d[8],d[9],d[10],d[11]]; while (cons.length && cons[cons.length-1] === 0) cons.pop();
+  return `${type === 'hev1' ? 'hev1' : 'hvc1'}.${['','A','B','C'][space]}${prof}.${(rev >>> 0).toString(16)}.${tier ? 'H' : 'L'}${level}${cons.map(b => '.' + b.toString(16)).join('')}`;
+}
+const decOKCache = new Map();
+async function decoderOK(dm){
+  if (!dm || !dm.vcfg || !('VideoDecoder' in window)) return false;
+  if (decOKCache.has(dm)) return decOKCache.get(dm);
+  let ok = false;
+  try { ok = (await VideoDecoder.isConfigSupported(dm.vcfg)).supported; } catch(e){}
+  decOKCache.set(dm, ok); return ok;
 }
 
 /* ---------- 素材の読み込み ---------- */
@@ -412,13 +596,11 @@ async function probe(m){
   const el = document.createElement(m.kind === 'video' ? 'video' : 'audio');
   el.preload = 'auto'; el.muted = true; el.src = m.url;
   await once(el, 'loadedmetadata');
-  if (!isFinite(el.duration)){              // MediaRecorder の webm など長さ不明のもの
-    el.currentTime = 1e9; await once(el, 'durationchange', 10000).catch(()=>{});
-  }
+  if (!isFinite(el.duration)){ el.currentTime = 1e9; await once(el, 'durationchange', 10000).catch(()=>{}); }
   m.duration = el.duration;
   if (m.kind === 'video'){
     m.w = el.videoWidth; m.h = el.videoHeight;
-    if (!m.w){ m.kind = 'audio'; return; }   // 映像のない mp4 は音声扱い
+    if (!m.w){ m.kind = 'audio'; return; }
     try {
       el.currentTime = Math.min(0.5, m.duration/2); await once(el, 'seeked', 8000);
       const c = document.createElement('canvas'), k = 54 / m.h;
@@ -426,6 +608,8 @@ async function probe(m){
       c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
       m.thumb = c.toDataURL('image/jpeg', .7);
     } catch(e){}
+    const dm = await demux(m);
+    if (dm) m.fps = dm.fps;
   }
   el.removeAttribute('src'); el.load();
 }
@@ -434,7 +618,7 @@ async function importFiles(files){
   for (const f of files){
     const kind = guessKind(f);
     if (!kind){ toast(`${f.name}：映像・音声のファイルではないようです`); continue; }
-    const m = {id:uid++, kind, file:f, name:f.name, url:URL.createObjectURL(f), duration:0, w:0, h:0, thumb:null, peaks:null, buf:null, noAudio:false};
+    const m = {id:uid++, kind, file:f, name:f.name, url:URL.createObjectURL(f), duration:0, w:0, h:0, thumb:null, peaks:null, buf:null, noAudio:false, fps:null};
     try { await probe(m); }
     catch(e){ toast(`${f.name}：読み込めません（このブラウザで再生できない形式かもしれません）`, 5000); URL.revokeObjectURL(m.url); continue; }
     if (!(m.duration > 0)){ toast(`${f.name}：長さが分かりません`); continue; }
@@ -463,117 +647,13 @@ async function runDecode(){
   decoding = true;
   while (decodeQ.length){
     const m = decodeQ.shift();
-    if (m.file.size > 1.5e9) continue;                // 大きすぎるものは波形を作らない
+    if (m.file.size > 1.5e9) continue;
     const buf = await getBuffer(m);
     if (buf){ m.peaks = makePeaks(buf); m.hops = kHops(buf); if (m.kind === 'video' && m.duration > 1200) m.buf = null; }
     renderTL(); renderBin();
     if (S.sel && findSel() && findSel().mediaId === m.id) renderInsp();
   }
   decoding = false;
-}
-
-/* ---------- ラウドネス (ITU-R BS.1770 / ARIB TR-B32 と同じ測り方) ---------- */
-// 100ms ごとに K 特性をかけた二乗平均 (全チャンネルの和) をためておき、
-// どの範囲でも 400ms ブロック + ゲート (−70 LUFS / 相対 −10 LU) で積分ラウドネスを出す
-const HOP = 4800;   // 100ms @ 48kHz
-function kFilter(x){
-  const y = new Float32Array(x.length);
-  // 1 段目: 高域シェルフ  2 段目: 高域通過 (48kHz の係数)
-  const b0=1.53512485958697, b1=-2.69169618940638, b2=1.19839281085285, a1=-1.69065929318241, a2=0.73248077421585;
-  const c1=-1.99004745483398, c2=0.99007225036621;
-  let x1=0,x2=0,y1=0,y2=0, z1=0,z2=0,w1=0,w2=0;
-  for (let i = 0; i < x.length; i++){
-    const s = b0*x[i] + b1*x1 + b2*x2 - a1*y1 - a2*y2; x2=x1; x1=x[i]; y2=y1; y1=s;
-    const t = s - 2*z1 + z2 - c1*w1 - c2*w2; z2=z1; z1=s; w2=w1; w1=t;
-    y[i] = t;
-  }
-  return y;
-}
-function kHopsOf(chs){          // chs: 48kHz の配列。モノラルは左右に同じ音が出るので 2 倍で数える
-  const n = Math.floor(chs[0].length / HOP), out = new Float64Array(n);
-  const k = chs.length === 1 ? 2 : 1;
-  for (const ch of chs){
-    const y = kFilter(ch);
-    for (let i = 0; i < n; i++){ let s = 0; for (let j = i*HOP, e = j+HOP; j < e; j++) s += y[j]*y[j]; out[i] += k * s / HOP; }
-  }
-  return out;
-}
-function kHops(buf){
-  const chs = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) chs.push(buf.getChannelData(c));
-  return kHopsOf(chs);
-}
-function loudOfHops(h, a = 0, b = h.length){   // h の [a,b) の範囲の積分ラウドネス
-  a = Math.max(0, a); b = Math.min(h.length, b);
-  const blocks = [];
-  for (let i = a; i + 4 <= b; i++) blocks.push((h[i]+h[i+1]+h[i+2]+h[i+3]) / 4);
-  if (!blocks.length && b > a){ let s = 0; for (let i = a; i < b; i++) s += h[i]; blocks.push(s / (b-a)); }
-  const L = z => -0.691 + 10*Math.log10(z);
-  const g1 = blocks.filter(z => z > 0 && L(z) > -70);
-  if (!g1.length) return -Infinity;
-  const rel = L(g1.reduce((s,z) => s+z, 0) / g1.length) - 10;
-  const g2 = g1.filter(z => L(z) > rel);
-  return L(g2.reduce((s,z) => s+z, 0) / g2.length);
-}
-function segLoud(m, a, b){ return m.hops ? loudOfHops(m.hops, Math.floor(a*10), Math.ceil(b*10)) : null; }
-async function ensureLoud(m){
-  if (m.hops || m.noAudio) return;
-  const keep = !!m.buf, buf = await getBuffer(m);
-  if (buf){ m.hops = kHops(buf); if (!m.peaks) m.peaks = makePeaks(buf); if (!keep && m.kind === 'video' && m.duration > 1200) m.buf = null; }
-}
-const fmtL = l => l == null ? '測定中…' : isFinite(l) ? `${l.toFixed(1)} LUFS` : '無音';
-// クリップ・差し替え音声の音量を目標にそろえる (items: 対象。省略で全部)
-async function levelItems(items){
-  const tgt = S.out.lufs;
-  const list = items || [...S.clips.filter(c => !c.mute), ...S.audios];
-  if (!list.length){ toast('そろえる音声がありません（元の音声がオフのクリップは対象外です）'); return; }
-  toast('音量を測っています…', 20000);
-  for (const it of list) await ensureLoud(media(it.mediaId));
-  let n = 0, skip = 0;
-  edit(() => {
-    for (const it of list){
-      const m = media(it.mediaId); if (m.noAudio){ skip++; continue; }
-      const l = segLoud(m, it.in, it.out);
-      if (l == null || !isFinite(l)){ skip++; continue; }
-      it.gain = fromDb(clamp(tgt - l, -30, 20)); n++;
-    }
-  });
-  toast(`${n} 本を ${tgt} LUFS にそろえました${skip ? `（無音・音声なしの ${skip} 本はそのまま）` : ''}。個別の微調整は右の欄で。`, 5000);
-}
-
-/* ---------- 書き出し全体の仕上げ: 目標に合わせて、ピークを抑える ---------- */
-function limiter(chs, ceilDb = -1){
-  const ceil = Math.pow(10, ceilDb/20), n = chs[0].length, LA = 240;      // 先読み 5ms
-  const req = new Float32Array(n);
-  for (let i = 0; i < n; i++){ let p = 0; for (const c of chs){ const v = Math.abs(c[i]); if (v > p) p = v; } req[i] = p > ceil ? ceil/p : 1; }
-  // 先読み区間の最小値 (単調キュー)
-  const mn = new Float32Array(n), q = new Int32Array(n); let qh = 0, qt = 0;
-  for (let i = n - 1 + LA; i >= 0; i--){
-    const j = i - LA;
-    if (i < n){ while (qt > qh && req[q[qt-1]] >= req[i]) qt--; q[qt++] = i; }
-    if (j >= 0){ while (q[qh] > j + LA) qh++; mn[j] = req[q[qh]]; }
-  }
-  const att = 1 - Math.exp(-1/(0.001*SR)), rel = 1 - Math.exp(-1/(0.1*SR));
-  let g = 1, maxRed = 0;
-  for (let i = 0; i < n; i++){
-    const t = mn[i];
-    g += (t - g) * (t < g ? att : rel);
-    const gg = Math.min(g, req[i]);                  // 取りこぼしは確実に抑える
-    for (const c of chs) c[i] *= gg;
-    if (gg < 1) maxRed = Math.max(maxRed, -20*Math.log10(gg));
-  }
-  return maxRed;
-}
-function finishMix(mix){
-  let gainDb = 0;
-  const before = loudOfHops(kHopsOf(mix));
-  if (S.out.norm && isFinite(before)){
-    gainDb = clamp(S.out.lufs - before, -30, 30);
-    const g = fromDb(gainDb); for (const c of mix) for (let i = 0; i < c.length; i++) c[i] *= g;
-  }
-  const red = limiter(mix, -1);
-  const after = loudOfHops(kHopsOf(mix));
-  let pk = 0; for (const c of mix) for (let i = 0; i < c.length; i++){ const v = Math.abs(c[i]); if (v > pk) pk = v; }
-  return {before, after, gainDb, red, peak: pk > 0 ? 20*Math.log10(pk) : -Infinity};
 }
 async function getBuffer(m){
   if (m.buf) return m.buf;
@@ -606,9 +686,149 @@ function drawWave(cv, m, a, b, wpx, hpx, color){
   for (let x = 0; x < w; x++){
     const i0 = Math.floor((a + (b-a)*x/w) * PPS_PEAK), i1 = Math.max(i0+1, Math.floor((a + (b-a)*(x+1)/w) * PPS_PEAK));
     let mx = 0; for (let i = i0; i < i1 && i < pk.length; i++) if (pk[i] > mx) mx = pk[i];
-    const hh = Math.max(0.5, Math.sqrt(mx) * mid);   // 小さい音も見えるように
+    const hh = Math.max(0.5, Math.sqrt(mx) * mid);
     g.fillRect(x, mid - hh, 1, hh*2);
   }
+}
+
+/* ---------- ラウドネス (ITU-R BS.1770 / ARIB TR-B32 と同じ測り方) ---------- */
+const HOP = 4800;   // 100ms @ 48kHz
+function kFilter(x){
+  const y = new Float32Array(x.length);
+  const b0=1.53512485958697, b1=-2.69169618940638, b2=1.19839281085285, a1=-1.69065929318241, a2=0.73248077421585;
+  const c1=-1.99004745483398, c2=0.99007225036621;
+  let x1=0,x2=0,y1=0,y2=0, z1=0,z2=0,w1=0,w2=0;
+  for (let i = 0; i < x.length; i++){
+    const s = b0*x[i] + b1*x1 + b2*x2 - a1*y1 - a2*y2; x2=x1; x1=x[i]; y2=y1; y1=s;
+    const t = s - 2*z1 + z2 - c1*w1 - c2*w2; z2=z1; z1=s; w2=w1; w1=t;
+    y[i] = t;
+  }
+  return y;
+}
+function kHopsOf(chs){
+  const n = Math.floor(chs[0].length / HOP), out = new Float64Array(n);
+  const k = chs.length === 1 ? 2 : 1;
+  for (const ch of chs){
+    const y = kFilter(ch);
+    for (let i = 0; i < n; i++){ let s = 0; for (let j = i*HOP, e = j+HOP; j < e; j++) s += y[j]*y[j]; out[i] += k * s / HOP; }
+  }
+  return out;
+}
+function kHops(buf){
+  const chs = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) chs.push(buf.getChannelData(c));
+  return kHopsOf(chs);
+}
+function loudOfHops(h, a = 0, b = h.length){
+  a = Math.max(0, a); b = Math.min(h.length, b);
+  const blocks = [];
+  for (let i = a; i + 4 <= b; i++) blocks.push((h[i]+h[i+1]+h[i+2]+h[i+3]) / 4);
+  if (!blocks.length && b > a){ let s = 0; for (let i = a; i < b; i++) s += h[i]; blocks.push(s / (b-a)); }
+  const L = z => -0.691 + 10*Math.log10(z);
+  const g1 = blocks.filter(z => z > 0 && L(z) > -70);
+  if (!g1.length) return -Infinity;
+  const rel = L(g1.reduce((s,z) => s+z, 0) / g1.length) - 10;
+  const g2 = g1.filter(z => L(z) > rel);
+  return L(g2.reduce((s,z) => s+z, 0) / g2.length);
+}
+function segLoud(m, a, b){ return m.hops ? loudOfHops(m.hops, Math.floor(a*10), Math.ceil(b*10)) : null; }
+async function ensureLoud(m){
+  if (m.hops || m.noAudio) return;
+  const keep = !!m.buf, buf = await getBuffer(m);
+  if (buf){ m.hops = kHops(buf); if (!m.peaks) m.peaks = makePeaks(buf); if (!keep && m.kind === 'video' && m.duration > 1200) m.buf = null; }
+}
+const fmtL = l => l == null ? '測定中…' : isFinite(l) ? `${l.toFixed(1)} LUFS` : '無音';
+async function levelItems(items){
+  const tgt = S.out.lufs;
+  const list = items || [...S.clips.filter(c => !c.mute), ...S.audios];
+  if (!list.length){ toast('そろえる音声がありません（元の音声がオフのクリップは対象外です）'); return; }
+  toast('音量を測っています…', 20000);
+  for (const it of list) await ensureLoud(media(it.mediaId));
+  let n = 0, skip = 0;
+  edit(() => {
+    for (const it of list){
+      const m = media(it.mediaId); if (m.noAudio){ skip++; continue; }
+      const l = segLoud(m, it.in, it.out);
+      if (l == null || !isFinite(l)){ skip++; continue; }
+      it.gain = fromDb(clamp(tgt - l, -30, 20)); n++;
+    }
+  });
+  toast(`${n} 本を ${tgt} LUFS にそろえました${skip ? `（無音・音声なしの ${skip} 本はそのまま）` : ''}。個別の微調整は右の欄で。`, 5000);
+}
+function limiter(chs, ceilDb = -1){
+  const ceil = Math.pow(10, ceilDb/20), n = chs[0].length, LA = 240;
+  const req = new Float32Array(n);
+  for (let i = 0; i < n; i++){ let p = 0; for (const c of chs){ const v = Math.abs(c[i]); if (v > p) p = v; } req[i] = p > ceil ? ceil/p : 1; }
+  const mn = new Float32Array(n), q = new Int32Array(n); let qh = 0, qt = 0;
+  for (let i = n - 1 + LA; i >= 0; i--){
+    const j = i - LA;
+    if (i < n){ while (qt > qh && req[q[qt-1]] >= req[i]) qt--; q[qt++] = i; }
+    if (j >= 0){ while (q[qh] > j + LA) qh++; mn[j] = req[q[qh]]; }
+  }
+  const att = 1 - Math.exp(-1/(0.001*SR)), rel = 1 - Math.exp(-1/(0.1*SR));
+  let g = 1, maxRed = 0;
+  for (let i = 0; i < n; i++){
+    const t = mn[i];
+    g += (t - g) * (t < g ? att : rel);
+    const gg = Math.min(g, req[i]);
+    for (const c of chs) c[i] *= gg;
+    if (gg < 1) maxRed = Math.max(maxRed, -20*Math.log10(gg));
+  }
+  return maxRed;
+}
+function finishMix(mix){
+  let gainDb = 0;
+  const before = loudOfHops(kHopsOf(mix));
+  if (S.out.norm && isFinite(before)){
+    gainDb = clamp(S.out.lufs - before, -30, 30);
+    const g = fromDb(gainDb); for (const c of mix) for (let i = 0; i < c.length; i++) c[i] *= g;
+  }
+  const red = limiter(mix, -1);
+  const after = loudOfHops(kHopsOf(mix));
+  let pk = 0; for (const c of mix) for (let i = 0; i < c.length; i++){ const v = Math.abs(c[i]); if (v > pk) pk = v; }
+  return {before, after, gainDb, red, peak: pk > 0 ? 20*Math.log10(pk) : -Infinity};
+}
+
+/* ====================================================================
+   画を組み立てる（向き・切り抜き・回転・収め方・余白ぼかし）
+   プレビューと書き出しの両方で使う
+   ==================================================================== */
+const bgCv = document.createElement('canvas'), bgG = bgCv.getContext('2d');
+// src: 描くもの / sw,sh: その大きさ / srcRot: 素材の向き（ファイルに書かれた回転。video 要素なら 0）
+function compose(g, W, H, src, sw, sh, srcRot, c){
+  g.save();
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (!src || !sw || !sh){ g.restore(); return; }
+  const ow = srcRot % 180 ? sh : sw, oh = srcRot % 180 ? sw : sh;
+  const k = c.crop || NOCROP;
+  const cx0 = k.l*ow, cy0 = k.t*oh, cw = ow*(1-k.l-k.r), ch = oh*(1-k.t-k.b);
+  const ur = c.rot || 0;
+  const ew = ur % 180 ? ch : cw, eh = ur % 180 ? cw : ch;
+  const kFit = Math.min(W/ew, H/eh), kFill = Math.max(W/ew, H/eh);
+  const draw = (ctx, w, h, s) => {
+    ctx.save();
+    ctx.translate(w/2, h/2); ctx.rotate(ur*Math.PI/180); ctx.scale(s, s);
+    ctx.translate(-(cx0 + cw/2), -(cy0 + ch/2));
+    ctx.beginPath(); ctx.rect(cx0, cy0, cw, ch); ctx.clip();
+    ctx.translate(ow/2, oh/2); ctx.rotate(srcRot*Math.PI/180);
+    ctx.drawImage(src, -sw/2, -sh/2, sw, sh);
+    ctx.restore();
+  };
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (fitOf(c) === 'fill') draw(g, W, H, kFill);
+  else {
+    if (ew*kFit < W - 1 || eh*kFit < H - 1){     // 余白をぼかしで埋める
+      const bw = Math.max(16, Math.round(W/14)), bh = Math.max(16, Math.round(H/14));
+      if (bgCv.width !== bw || bgCv.height !== bh){ bgCv.width = bw; bgCv.height = bh; }
+      bgG.filter = 'none'; bgG.fillStyle = '#000'; bgG.fillRect(0, 0, bw, bh);
+      bgG.imageSmoothingQuality = 'low';
+      draw(bgG, bw, bh, kFill * bw / W);
+      bgG.filter = 'blur(2px)'; bgG.drawImage(bgCv, 0, 0); bgG.filter = 'none';
+      g.drawImage(bgCv, 0, 0, W, H);
+      g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, 0, W, H);
+    }
+    draw(g, W, H, kFit);
+  }
+  g.restore();
 }
 
 /* ---------- 描画: 素材リスト ---------- */
@@ -618,7 +838,8 @@ function renderBin(){
   for (const m of S.media){
     const d = document.createElement('div'); d.className = 'm'; d.draggable = true;
     const ml = m.noAudio ? '' : m.hops ? `・${fmtL(loudOfHops(m.hops))}` : '';
-    const sub = m.kind === 'video' ? `${m.w}×${m.h}・${secStr(m.duration)}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`;
+    const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
+    const sub = m.kind === 'video' ? `${m.w}×${m.h}${fpsTxt}・${secStr(m.duration)}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
       <div class="info"><div class="nm" title="${esc(m.name)}">${esc(m.name)}</div><div class="sub">${sub}</div></div>
       <button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':'再生位置に置く'}">＋</button>`;
@@ -630,17 +851,15 @@ function renderBin(){
     el.appendChild(d);
   }
 }
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 /* ---------- 描画: タイムライン ---------- */
 const tlwrap = $('#tlwrap'), tlinner = $('#tlinner');
 function renderTL(){
-  const L = layout(), pps = S.pps;
+  const L = layout(), pps = S.pps, ref = refClip();
   const W = Math.max(tlwrap.clientWidth, (totalDur() + 10) * pps);
   tlinner.style.width = W + 'px';
-  const bgV = $('#bgV'), bgA = $('#bgA');
-  Object.assign(bgV.style, {top:TRACK.vTop+'px', height:TRACK.vH+'px'});
-  Object.assign(bgA.style, {top:TRACK.aTop+'px', height:TRACK.aH+'px'});
+  Object.assign($('#bgV').style, {top:TRACK.vTop+'px', height:TRACK.vH+'px'});
+  Object.assign($('#bgA').style, {top:TRACK.aTop+'px', height:TRACK.aH+'px'});
   Object.assign($('#lbV').style, {top:TRACK.vTop+'px', height:TRACK.vH+'px'});
   Object.assign($('#lbA').style, {top:TRACK.aTop+'px', height:TRACK.aH+'px'});
 
@@ -652,16 +871,19 @@ function renderTL(){
     d.dataset.id = c.id;
     const wpx = (o.end - o.start) * pps;
     Object.assign(d.style, {left:(o.start*pps)+'px', width:Math.max(2,wpx)+'px', top:(TRACK.vTop+2)+'px', height:(TRACK.vH-4)+'px'});
-    let badges = '';
-    if (c.speed !== 1) badges += `<span class="badge" style="right:auto;left:4px">×${+c.speed.toFixed(3)}</span>`;
-    if (c.mute) badges += `<span class="badge mute">音声オフ</span>`;
-    else if (m.noAudio) badges += `<span class="badge">音声なし</span>`;
+    const b = [];
+    if (ref === c && S.clips.length > 1) b.push('<span class="badge ref">基準</span>');
+    if (c.speed !== 1) b.push(`<span class="badge">×${+c.speed.toFixed(3)}${c.interp && c.speed < 1 ? ' 補間' : ''}${c.keepPitch === false ? ' 音高↕' : ''}</span>`);
+    if (c.rot) b.push(`<span class="badge">↻${c.rot}°</span>`);
+    if (hasCrop(c)) b.push('<span class="badge">切抜</span>');
+    if (c.mute) b.push('<span class="badge mute">音声オフ</span>');
+    else if (m.noAudio) b.push('<span class="badge">音声なし</span>');
     const cdb = toDb(c.gain);
-    d.innerHTML = `<div class="thumbs" style="${m.thumb?`background-image:url(${m.thumb})`:''}"></div><div class="nm">${esc(m.name)}${!c.mute && Math.abs(cdb)>0.05?`　${cdb>0?'+':''}${cdb.toFixed(1)}dB`:''}</div>${badges}<div class="h l"></div><div class="h r"></div>`;
+    d.innerHTML = `<div class="thumbs" style="${m.thumb?`background-image:url(${m.thumb})`:''}"></div><div class="nm">${esc(m.name)}${!c.mute && Math.abs(cdb)>0.05?`　${cdb>0?'+':''}${cdb.toFixed(1)}dB`:''}</div><div class="badges">${b.join('')}</div><div class="h l"></div><div class="h r"></div>`;
     if (m.peaks && !c.mute && wpx > 6){
       const cv = document.createElement('canvas');
       drawWave(cv, m, c.in, c.out, wpx, 30, 'rgba(200,225,255,.55)');
-      d.insertBefore(cv, d.querySelector('.h'));
+      d.insertBefore(cv, d.querySelector('.badges'));
     }
     vt.appendChild(d);
   }
@@ -718,97 +940,6 @@ function updatePlayhead(){
 }
 
 /* ---------- 描画: 右の設定欄 ---------- */
-function renderInsp(){
-  const el = $('#insp'), sel = findSel();
-  if (!sel){
-    el.innerHTML = `<h2>使い方</h2>
-      <div class="note">映像ファイルをドロップすると、名前順に最後へつながります。タイムラインのクリップを選ぶと、ここで速度や音声を変えられます。<br><br>
-      クリップは横にドラッグで並べ替え、端をドラッグで頭とお尻を詰められます。差し替え音声は音声の段に置かれ、ドラッグで位置を合わせられます。</div>
-      <hr><h2>キー</h2>
-      <div class="keys">
-        <kbd>Space</kbd><b>再生／停止</b>
-        <kbd>← →</kbd><b>1コマ（Shift で 1秒）</b>
-        <kbd>S</kbd><b>再生位置で分割</b>
-        <kbd>Q</kbd><b>クリップの頭〜再生位置を削除</b>
-        <kbd>W</kbd><b>再生位置〜お尻を削除</b>
-        <kbd>I</kbd> <b>範囲の始まり</b>
-        <kbd>O</kbd> <b>範囲の終わり</b>
-        <kbd>X</kbd><b>IN〜OUT を削除して詰める</b>
-        <kbd>Del</kbd><b>選んだものを削除</b>
-        <kbd>Ctrl+Z</kbd><b>元に戻す</b>
-        <kbd>+ −</kbd><b>タイムラインの拡大・縮小</b>
-      </div>
-      <hr><div class="note">全体の長さ：${tc(videoEnd())}<br>クリップ：${S.clips.length} 本　差し替え音声：${S.audios.length} 本</div>`;
-    return;
-  }
-  const m = media(sel.mediaId);
-  if (S.sel.type === 'clip'){
-    const c = sel, o = layout().find(o => o.c === c);
-    el.innerHTML = `<h2>映像クリップ</h2>
-      <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div>
-        <div class="note">${m.w}×${m.h}・素材の長さ ${secStr(m.duration)}</div></div>
-      <div class="row"><div class="k">素材のどこを使うか（秒）</div>
-        <div class="inl"><input type="number" id="iIn" step="0.01" min="0" value="${c.in.toFixed(3)}"> 〜 <input type="number" id="iOut" step="0.01" value="${c.out.toFixed(3)}"></div>
-        <div class="note">タイムライン上：${tc(o.start)} 〜 ${tc(o.end)}（${secStr(o.end-o.start)}）</div></div>
-      <div class="row"><div class="k">再生速度（音の高さは変わりません）</div>
-        <div class="inl"><input type="number" id="iSpeed" step="0.05" min="0.1" max="8" value="${+c.speed.toFixed(4)}"> 倍</div>
-        <div class="inl presets" style="margin-top:5px">${[0.5,0.75,1,1.25,1.5,2,3].map(v=>`<button data-sp="${v}" class="${v===c.speed?'on':''}">${v}</button>`).join('')}</div>
-        <div class="inl presets" style="margin-top:5px"><span class="note">長さを指定：</span><input type="text" id="iFitLen" placeholder="例 15 や 0:30" style="width:90px"><button id="bFitLen">合わせる</button></div></div>
-      <div class="row"><div class="k">元の音声</div>
-        ${m.noAudio ? '<div class="note">この素材には音声がありません</div>' : `
-        <div class="inl"><label><input type="checkbox" id="iUse" ${c.mute?'':'checked'}> 使う</label></div>
-        <div class="inl" style="margin-top:4px"><input type="range" id="iGain" min="-30" max="20" step="0.5" value="${toDb(c.gain).toFixed(1)}" style="flex:1" ${c.mute?'disabled':''}><span id="gainV" style="width:52px;text-align:right">${toDb(c.gain).toFixed(1)} dB</span></div>
-        ${loudLine(m, c.in, c.out, c.gain)}
-        <div class="inl" style="margin-top:5px"><button id="bLv1" ${c.mute?'disabled':''}>このクリップを目標にそろえる</button><button id="bG0" title="調整を 0 dB に戻す">0 dB</button></div>`}</div>
-      <div class="row"><div class="k">画面への収め方</div>
-        <select id="iFit"><option value="">全体の設定に従う</option><option value="fit">全体を収める (黒帯)</option><option value="fill">画面いっぱい (はみ出しを切る)</option></select></div>
-      <hr><div class="inl" style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除して詰める</button></div>`;
-    $('#iFit').value = c.fit || '';
-    $('#iIn').onchange = e => { const v = clamp(+e.target.value, 0, c.out - 0.02); trimClip(c, 'l', v); };
-    $('#iOut').onchange = e => { const v = clamp(+e.target.value, c.in + 0.02, m.duration); trimClip(c, 'r', v); };
-    $('#iSpeed').onchange = e => setSpeed(c, e.target.value);
-    el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => setSpeed(c, +b.dataset.sp));
-    $('#bFitLen').onclick = () => {
-      const s = parseTime($('#iFitLen').value); if (!(s > 0)) { toast('長さを秒か 分:秒 で入れてください'); return; }
-      setSpeed(c, (c.out - c.in) / s);
-    };
-    $('#iFitLen').onkeydown = e => { if (e.key === 'Enter') $('#bFitLen').click(); };
-    if (!m.noAudio){
-      $('#iUse').onchange = e => edit(() => { c.mute = !e.target.checked; });
-      $('#iGain').oninput = e => { $('#gainV').textContent = (+e.target.value).toFixed(1) + ' dB'; c.gain = fromDb(+e.target.value); };
-      $('#iGain').onchange = e => { const v = +e.target.value; c.gain = gainBefore ?? c.gain; edit(() => { c.gain = fromDb(v); }); gainBefore = null; };
-      $('#iGain').onpointerdown = () => { gainBefore = c.gain; };
-      $('#bLv1').onclick = () => levelItems([c]);
-      $('#bG0').onclick = () => edit(() => { c.gain = 1; });
-    }
-    $('#iFit').onchange = e => edit(() => { c.fit = e.target.value || null; });
-    $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
-  } else {
-    const a = sel;
-    el.innerHTML = `<h2>差し替え音声</h2>
-      <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">素材の長さ ${secStr(m.duration)}</div></div>
-      <div class="row"><div class="k">タイムラインのどこに置くか（秒）</div>
-        <div class="inl"><input type="number" id="aStart" step="0.01" min="0" value="${a.start.toFixed(3)}"><button id="aToPh">再生位置へ</button></div></div>
-      <div class="row"><div class="k">素材のどこを使うか（秒）</div>
-        <div class="inl"><input type="number" id="aIn" step="0.01" min="0" value="${a.in.toFixed(3)}"> 〜 <input type="number" id="aOut" step="0.01" value="${a.out.toFixed(3)}"></div></div>
-      <div class="row"><div class="k">音量</div>
-        <div class="inl"><input type="range" id="aGain" min="-30" max="20" step="0.5" value="${toDb(a.gain).toFixed(1)}" style="flex:1"><span id="aGainV" style="width:52px;text-align:right">${toDb(a.gain).toFixed(1)} dB</span></div>
-        ${loudLine(m, a.in, a.out, a.gain)}
-        <div class="inl" style="margin-top:5px"><button id="bLv1">この音声を目標にそろえる</button><button id="bG0" title="調整を 0 dB に戻す">0 dB</button></div></div>
-      <div class="note">映像の元の音声を消すには、クリップを選んで「使う」を外すか、下の「映像の音声を全部オフ」を押します。</div>
-      <hr><div style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除</button></div>`;
-    $('#aStart').onchange = e => edit(() => { a.start = Math.max(0, +e.target.value); });
-    $('#aToPh').onclick = () => edit(() => { a.start = S.t; });
-    $('#aIn').onchange = e => edit(() => { const v = clamp(+e.target.value, 0, a.out - 0.02); a.start = Math.max(0, a.start + (v - a.in)); a.in = v; });
-    $('#aOut').onchange = e => edit(() => { a.out = clamp(+e.target.value, a.in + 0.02, m.duration); });
-    $('#aGain').onpointerdown = () => { gainBefore = a.gain; };
-    $('#aGain').oninput = e => { $('#aGainV').textContent = (+e.target.value).toFixed(1) + ' dB'; a.gain = fromDb(+e.target.value); };
-    $('#aGain').onchange = e => { const v = +e.target.value; a.gain = gainBefore ?? a.gain; edit(() => { a.gain = fromDb(v); }); gainBefore = null; };
-    $('#bLv1').onclick = () => levelItems([a]);
-    $('#bG0').onclick = () => edit(() => { a.gain = 1; });
-    $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
-  }
-}
 let gainBefore = null;
 function loudLine(m, a, b, gain){
   const l = segLoud(m, a, b);
@@ -817,6 +948,135 @@ function loudLine(m, a, b, gain){
   const after = l + toDb(gain), diff = after - S.out.lufs;
   const col = Math.abs(diff) <= 1 ? 'var(--ab)' : Math.abs(diff) <= 3 ? 'var(--warn)' : '#ff8a8a';
   return `<div class="note" style="margin-top:4px">この範囲の音量：${l.toFixed(1)} LUFS<br>調整後：<b style="color:${col};font-weight:600">${after.toFixed(1)} LUFS</b>（目標との差 ${diff>=0?'+':''}${diff.toFixed(1)}）</div>`;
+}
+function renderInsp(){
+  const el = $('#insp'), sel = findSel();
+  if (!sel){
+    el.innerHTML = `<h2>使い方</h2>
+      <div class="note">映像ファイルをドロップすると、名前順に最後へつながります。タイムラインのクリップを選ぶと、ここで速度・音声・回転・切り抜きなどを変えられます。<br><br>
+      画面の大きさは「基準」のクリップに合わせます（最初はいちばん左）。画角の違う映像は余白をぼかしで埋めます。<br><br>
+      手を加えていないクリップは、書き出しのとき作り直さずにそのままつなぐので速く、画質も落ちません。</div>
+      <hr><h2>キー</h2>
+      <div class="keys">
+        <kbd>Space</kbd><b>再生／停止</b>
+        <kbd>← →</kbd><b>1コマ（Shift で 1秒）</b>
+        <kbd>↑ ↓</kbd><b>前後のつなぎ目へ</b>
+        <kbd>S</kbd><b>再生位置で分割</b>
+        <kbd>Q</kbd><b>クリップの頭〜再生位置を削除</b>
+        <kbd>W</kbd><b>再生位置〜お尻を削除</b>
+        <kbd>I</kbd> <b>範囲の始まり</b>
+        <kbd>O</kbd> <b>範囲の終わり</b>
+        <kbd>X</kbd><b>IN〜OUT を削除して詰める</b>
+        <kbd>Del</kbd><b>選んだものを削除</b>
+        <kbd>Ctrl+Z</kbd><b>元に戻す</b>
+        <kbd>Ctrl+ホイール</kbd><b>マウスの位置を中心に拡大・縮小</b>
+      </div>
+      <hr><div class="note">全体の長さ：${tc(videoEnd())}<br>クリップ：${S.clips.length} 本　差し替え音声：${S.audios.length} 本</div>`;
+    return;
+  }
+  const m = media(sel.mediaId);
+  if (S.sel.type === 'clip') renderClipInsp(el, sel, m);
+  else renderAudioInsp(el, sel, m);
+}
+function renderClipInsp(el, c, m){
+  const o = layout().find(o => o.c === c), isRef = refClip() === c;
+  const k = c.crop || NOCROP, px = v => Math.round(v);
+  const [ew, eh] = effDims(c);
+  el.innerHTML = `<h2>映像クリップ</h2>
+    <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div>
+      <div class="note">${m.w}×${m.h}${m.fps?`・${Math.round(m.fps*100)/100}fps`:''}・素材の長さ ${secStr(m.duration)}</div></div>
+    <div class="row"><div class="k">素材のどこを使うか（秒）</div>
+      <div class="inl"><input type="number" id="iIn" step="0.01" min="0" value="${c.in.toFixed(3)}"> 〜 <input type="number" id="iOut" step="0.01" value="${c.out.toFixed(3)}"></div>
+      <div class="note">タイムライン上：${tc(o.start)} 〜 ${tc(o.end)}（${secStr(o.end-o.start)}）</div></div>
+    <div class="row"><div class="k">再生速度</div>
+      <div class="inl"><input type="number" id="iSpeed" step="0.05" min="0.1" max="8" value="${+c.speed.toFixed(4)}"> 倍</div>
+      <div class="inl presets" style="margin-top:5px">${[0.25,0.5,0.75,1,1.25,1.5,2,3].map(v=>`<button data-sp="${v}" class="${v===c.speed?'on':''}">${v}</button>`).join('')}</div>
+      <div class="inl presets" style="margin-top:5px"><span class="note">長さを指定：</span><input type="text" id="iFitLen" placeholder="例 15 や 0:30" style="width:90px"><button id="bFitLen">合わせる</button></div>
+      <div class="inl" style="margin-top:6px"><span class="note">音の高さ：</span>
+        <label><input type="radio" name="pitch" value="keep" ${c.keepPitch!==false?'checked':''}> そのまま</label>
+        <label><input type="radio" name="pitch" value="tape" ${c.keepPitch===false?'checked':''}> 速度に合わせて変わる</label></div>
+      ${c.speed < 1 ? `<div class="inl" style="margin-top:6px"><label title="コマの間を動きから計算して埋め、なめらかなスローにします（書き出しに時間がかかります）"><input type="checkbox" id="iInterp" ${c.interp?'checked':''}> スーパースロー（コマの間を補間）</label></div>
+        <div class="inl" style="margin-top:5px"><button id="bInterpChk" ${c.interp?'':'disabled'}>補間して確認</button><span class="note">このクリップだけ仕上げて見る</span></div>` : ''}</div>
+    <div class="row"><div class="k">元の音声</div>
+      ${m.noAudio ? '<div class="note">この素材には音声がありません</div>' : `
+      <div class="inl"><label><input type="checkbox" id="iUse" ${c.mute?'':'checked'}> 使う</label></div>
+      <div class="inl" style="margin-top:4px"><input type="range" id="iGain" min="-30" max="20" step="0.5" value="${toDb(c.gain).toFixed(1)}" style="flex:1" ${c.mute?'disabled':''}><span id="gainV" style="width:52px;text-align:right">${toDb(c.gain).toFixed(1)} dB</span></div>
+      ${loudLine(m, c.in, c.out, c.gain)}
+      <div class="inl" style="margin-top:5px"><button id="bLv1" ${c.mute?'disabled':''}>このクリップを目標にそろえる</button><button id="bG0" title="調整を 0 dB に戻す">0 dB</button></div>`}</div>
+    <hr><h2>画面</h2>
+    <div class="row"><div class="k">画角の基準</div>
+      <div class="inl">${isRef ? `<span class="note" style="color:#ffe08a">このクリップが基準です（${Math.round(ew)}×${Math.round(eh)}）</span>` : `<button id="bRef">この画角を基準にする</button>`}</div></div>
+    <div class="row"><div class="k">回転</div>
+      <div class="inl"><button id="bRotL">⟲ 左に90°</button><button id="bRotR">⟳ 右に90°</button><span class="note">今：${c.rot||0}°</span></div></div>
+    <div class="row"><div class="k">切り抜き（素材の画素）</div>
+      <div class="inl" style="margin-bottom:6px">${S.cropEdit === c.id ? '<button id="bCropDone" class="pri">決定</button>' : '<button id="bCropEdit">画面で範囲を決める</button>'}<button id="bCropClear" ${hasCrop(c)?'':'disabled'}>切り抜きをやめる</button></div>
+      <div class="crops">左<input type="number" id="cL" min="0" value="${px(k.l*m.w)}">右<input type="number" id="cR" min="0" value="${px(k.r*m.w)}">上<input type="number" id="cT" min="0" value="${px(k.t*m.h)}">下<input type="number" id="cB" min="0" value="${px(k.b*m.h)}"></div>
+      <div class="note" style="margin-top:4px">切り抜いたあと：${Math.round(m.w*(1-k.l-k.r))}×${Math.round(m.h*(1-k.t-k.b))}</div></div>
+    <div class="row"><div class="k">画面への収め方</div>
+      <select id="iFit"><option value="">全体の設定に従う</option><option value="blur">全体を収める (余白はぼかし)</option><option value="fill">画面いっぱい (はみ出しを切る)</option></select></div>
+    <hr><div class="inl" style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除して詰める</button></div>`;
+  $('#iFit').value = c.fit || '';
+  $('#iIn').onchange = e => { const v = clamp(+e.target.value, 0, c.out - 0.02); trimClip(c, 'l', v); };
+  $('#iOut').onchange = e => { const v = clamp(+e.target.value, c.in + 0.02, m.duration); trimClip(c, 'r', v); };
+  $('#iSpeed').onchange = e => setSpeed(c, e.target.value);
+  el.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => setSpeed(c, +b.dataset.sp));
+  $('#bFitLen').onclick = () => {
+    const s = parseTime($('#iFitLen').value); if (!(s > 0)) { toast('長さを秒か 分:秒 で入れてください'); return; }
+    setSpeed(c, (c.out - c.in) / s);
+  };
+  $('#iFitLen').onkeydown = e => { if (e.key === 'Enter') $('#bFitLen').click(); };
+  el.querySelectorAll('[name=pitch]').forEach(r => r.onchange = () => edit(() => { c.keepPitch = r.value === 'keep'; }));
+  if ($('#iInterp')){
+    $('#iInterp').onchange = e => edit(() => { c.interp = e.target.checked; });
+    $('#bInterpChk').onclick = () => previewInterp(c);
+  }
+  if (!m.noAudio){
+    $('#iUse').onchange = e => edit(() => { c.mute = !e.target.checked; });
+    $('#iGain').oninput = e => { $('#gainV').textContent = (+e.target.value).toFixed(1) + ' dB'; c.gain = fromDb(+e.target.value); };
+    $('#iGain').onchange = e => { const v = +e.target.value; c.gain = gainBefore ?? c.gain; edit(() => { c.gain = fromDb(v); }); gainBefore = null; };
+    $('#iGain').onpointerdown = () => { gainBefore = c.gain; };
+    $('#bLv1').onclick = () => levelItems([c]);
+    $('#bG0').onclick = () => edit(() => { c.gain = 1; });
+  }
+  if ($('#bRef')) $('#bRef').onclick = () => edit(() => { S.refId = c.id; });
+  $('#bRotL').onclick = () => edit(() => { c.rot = ((c.rot||0) + 270) % 360; });
+  $('#bRotR').onclick = () => edit(() => { c.rot = ((c.rot||0) + 90) % 360; });
+  if ($('#bCropEdit')) $('#bCropEdit').onclick = () => startCrop(c);
+  if ($('#bCropDone')) $('#bCropDone').onclick = () => { S.cropEdit = null; render(); };
+  $('#bCropClear').onclick = () => edit(() => { c.crop = null; S.cropEdit = null; });
+  const setCrop = () => {
+    const l = clamp(+$('#cL').value / m.w, 0, .95), r = clamp(+$('#cR').value / m.w, 0, .95);
+    const t = clamp(+$('#cT').value / m.h, 0, .95), b = clamp(+$('#cB').value / m.h, 0, .95);
+    if (l + r > 0.95 || t + b > 0.95){ toast('切り抜きが大きすぎます'); renderInsp(); return; }
+    edit(() => { c.crop = {l, t, r, b}; if (!hasCrop(c)) c.crop = null; });
+  };
+  for (const id of ['#cL','#cR','#cT','#cB']) $(id).onchange = setCrop;
+  $('#iFit').onchange = e => edit(() => { c.fit = e.target.value || null; });
+  $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
+}
+function renderAudioInsp(el, a, m){
+  el.innerHTML = `<h2>差し替え音声</h2>
+    <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">素材の長さ ${secStr(m.duration)}</div></div>
+    <div class="row"><div class="k">タイムラインのどこに置くか（秒）</div>
+      <div class="inl"><input type="number" id="aStart" step="0.01" min="0" value="${a.start.toFixed(3)}"><button id="aToPh">再生位置へ</button></div></div>
+    <div class="row"><div class="k">素材のどこを使うか（秒）</div>
+      <div class="inl"><input type="number" id="aIn" step="0.01" min="0" value="${a.in.toFixed(3)}"> 〜 <input type="number" id="aOut" step="0.01" value="${a.out.toFixed(3)}"></div></div>
+    <div class="row"><div class="k">音量</div>
+      <div class="inl"><input type="range" id="aGain" min="-30" max="20" step="0.5" value="${toDb(a.gain).toFixed(1)}" style="flex:1"><span id="aGainV" style="width:52px;text-align:right">${toDb(a.gain).toFixed(1)} dB</span></div>
+      ${loudLine(m, a.in, a.out, a.gain)}
+      <div class="inl" style="margin-top:5px"><button id="bLv1">この音声を目標にそろえる</button><button id="bG0" title="調整を 0 dB に戻す">0 dB</button></div></div>
+    <div class="note">映像の元の音声を消すには、クリップを選んで「使う」を外すか、下の「映像の音声を全部オフ」を押します。</div>
+    <hr><div style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除</button></div>`;
+  $('#aStart').onchange = e => edit(() => { a.start = Math.max(0, +e.target.value); });
+  $('#aToPh').onclick = () => edit(() => { a.start = S.t; });
+  $('#aIn').onchange = e => edit(() => { const v = clamp(+e.target.value, 0, a.out - 0.02); a.start = Math.max(0, a.start + (v - a.in)); a.in = v; });
+  $('#aOut').onchange = e => edit(() => { a.out = clamp(+e.target.value, a.in + 0.02, m.duration); });
+  $('#aGain').onpointerdown = () => { gainBefore = a.gain; };
+  $('#aGain').oninput = e => { $('#aGainV').textContent = (+e.target.value).toFixed(1) + ' dB'; a.gain = fromDb(+e.target.value); };
+  $('#aGain').onchange = e => { const v = +e.target.value; a.gain = gainBefore ?? a.gain; edit(() => { a.gain = fromDb(v); }); gainBefore = null; };
+  $('#bLv1').onclick = () => levelItems([a]);
+  $('#bG0').onclick = () => edit(() => { a.gain = 1; });
+  $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
 }
 function parseTime(s){
   s = String(s).trim(); if (!s) return NaN;
@@ -838,6 +1098,10 @@ function render(){
   $('#emptyMsg').style.display = S.clips.length ? 'none' : '';
   const anyOn = S.clips.some(c => !c.mute);
   $('#bMuteAll').textContent = anyOn ? '映像の音声を全部オフ' : '映像の音声を全部オン';
+  $('#cv').classList.toggle('crop', !!S.cropEdit);
+  $('#cropMsg').style.display = S.cropEdit ? 'block' : 'none';
+  const [w, h] = outSize();
+  $('#outInfo').textContent = S.clips.length ? `出力 ${w}×${h}・${fpsKey()}fps` : '';
   resizeCanvas();
 }
 
@@ -866,6 +1130,7 @@ tlinner.addEventListener('pointerdown', e => {
   if (clipEl){
     const c = S.clips.find(c => c.id === +clipEl.dataset.id); if (!c) return;
     S.sel = {type:'clip', id:c.id}; stopPlay();
+    if (S.cropEdit && S.cropEdit !== c.id) S.cropEdit = null;
     const c0 = {...c}, m = media(c.mediaId);
     const o0 = layout().find(o => o.c === c);
     renderTL(); renderInsp();
@@ -905,7 +1170,7 @@ tlinner.addEventListener('pointerdown', e => {
   }
   if (aEl){
     const a = S.audios.find(a => a.id === +aEl.dataset.id); if (!a) return;
-    S.sel = {type:'audio', id:a.id}; stopPlay();
+    S.sel = {type:'audio', id:a.id}; stopPlay(); S.cropEdit = null;
     const a0 = {...a}, m = media(a.mediaId), pts = snapPoints(a);
     renderTL(); renderInsp();
     drag(e, ev => {
@@ -937,9 +1202,8 @@ tlinner.addEventListener('pointerdown', e => {
     });
     return;
   }
-  // 何もない所: 再生位置を動かす（ドラッグでスクラブ）
   const wasPlaying = S.playing; stopPlay();
-  if (S.sel){ S.sel = null; renderTL(); renderInsp(); }
+  if (S.sel){ S.sel = null; S.cropEdit = null; render(); }
   seekTo(tAtX(e.clientX));
   drag(e, ev => seekTo(tAtX(ev.clientX)), () => { if (wasPlaying) startPlay(); });
 });
@@ -949,9 +1213,14 @@ function drag(e, move, up){
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', u); window.addEventListener('pointercancel', u);
 }
 tlwrap.addEventListener('scroll', drawRuler);
-tlwrap.addEventListener('wheel', e => {
-  if (e.ctrlKey || e.metaKey){ e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX); }
-  else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)){ tlwrap.scrollLeft += e.deltaY; e.preventDefault(); }
+// Ctrl+ホイール（トラックパッドのピンチも）: マウスの位置を中心に横の拡大・縮小。タイムラインの欄全体で効く
+$('#tl').addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey){
+    e.preventDefault();
+    const k = Math.pow(1.0018, -e.deltaY * (e.deltaMode === 1 ? 33 : 1));
+    const r = tlwrap.getBoundingClientRect();
+    zoom(clamp(k, 0.5, 2), clamp(e.clientX, r.left, r.right));
+  } else if (tlwrap.contains(e.target) && Math.abs(e.deltaY) > Math.abs(e.deltaX)){ tlwrap.scrollLeft += e.deltaY; e.preventDefault(); }
 }, {passive:false});
 function zoom(k, clientX){
   const r = tlwrap.getBoundingClientRect();
@@ -963,6 +1232,22 @@ function zoom(k, clientX){
   drawRuler();
 }
 function zoomFit(){ const d = totalDur(); if (d > 0){ S.pps = clamp((tlwrap.clientWidth - 30) / d, 0.5, 2000); tlwrap.scrollLeft = 0; renderTL(); } }
+
+// 画面の上下の割合（境目をドラッグ）
+(() => {
+  const tl = $('#tl'), sp = $('#split');
+  const def = 240, setH = h => { tl.style.height = clamp(h, 140, Math.max(160, window.innerHeight - 220)) + 'px'; renderTL(); };
+  try { const v = +localStorage.getItem('movie-tsunagi.tlh'); if (v) tl.style.height = clamp(v, 140, Math.max(160, window.innerHeight - 220)) + 'px'; } catch(e){}
+  sp.addEventListener('pointerdown', e => {
+    e.preventDefault(); document.body.classList.add('resizing');
+    const y0 = e.clientY, h0 = tl.getBoundingClientRect().height;
+    drag(e, ev => setH(h0 - (ev.clientY - y0)), () => {
+      document.body.classList.remove('resizing');
+      try { localStorage.setItem('movie-tsunagi.tlh', String(Math.round(tl.getBoundingClientRect().height))); } catch(e){}
+    });
+  });
+  sp.addEventListener('dblclick', () => { setH(def); try { localStorage.removeItem('movie-tsunagi.tlh'); } catch(e){} });
+})();
 
 // 素材リストやデスクトップからのドロップ
 tlwrap.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('text/x-media')){ e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
@@ -991,8 +1276,79 @@ window.addEventListener('drop', e => {
   if (e.dataTransfer.files && e.dataTransfer.files.length){ e.preventDefault(); importFiles([...e.dataTransfer.files]); }
 });
 
-/* ---------- プレビュー再生 ---------- */
+/* ---------- 切り抜きの範囲をプレビューで決める ---------- */
 const cv = $('#cv'), cx = cv.getContext('2d');
+function startCrop(c){
+  stopPlay();
+  const o = layout().find(o => o.c === c);
+  if (o && (S.t < o.start || S.t >= o.end)) seekTo(o.start + Math.min(0.5, (o.end - o.start)/2));
+  S.cropEdit = c.id; render();
+}
+function cropView(c){        // 素材全体（向きを直した状態、回転・切り抜きなし）をプレビューに収めたときの位置
+  const m = media(c.mediaId), k = Math.min(cv.width / m.w, cv.height / m.h);
+  return {k, ox:(cv.width - m.w*k)/2, oy:(cv.height - m.h*k)/2, w:m.w, h:m.h};
+}
+function drawCropEdit(c){
+  const o = clipEls.get(c.id), v = o && o.v, cvw = cv.width, cvh = cv.height;
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, cvw, cvh);
+  const vw = cropView(c);
+  if (v && v.readyState >= 2) cx.drawImage(v, vw.ox, vw.oy, vw.w*vw.k, vw.h*vw.k);
+  const k = c.crop || NOCROP;
+  const x0 = vw.ox + k.l*vw.w*vw.k, y0 = vw.oy + k.t*vw.h*vw.k, x1 = vw.ox + (1-k.r)*vw.w*vw.k, y1 = vw.oy + (1-k.b)*vw.h*vw.k;
+  cx.fillStyle = 'rgba(0,0,0,.6)';
+  cx.fillRect(vw.ox, vw.oy, vw.w*vw.k, y0 - vw.oy);
+  cx.fillRect(vw.ox, y1, vw.w*vw.k, vw.oy + vw.h*vw.k - y1);
+  cx.fillRect(vw.ox, y0, x0 - vw.ox, y1 - y0);
+  cx.fillRect(x1, y0, vw.ox + vw.w*vw.k - x1, y1 - y0);
+  cx.strokeStyle = '#ffc400'; cx.lineWidth = 2; cx.strokeRect(x0, y0, x1-x0, y1-y0);
+  cx.fillStyle = '#ffc400';
+  for (const [hx, hy] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1],[(x0+x1)/2,y0],[(x0+x1)/2,y1],[x0,(y0+y1)/2],[x1,(y0+y1)/2]]) cx.fillRect(hx-5, hy-5, 10, 10);
+}
+cv.addEventListener('pointerdown', e => {
+  if (!S.cropEdit) return;
+  const c = S.clips.find(c => c.id === S.cropEdit); if (!c) return;
+  const r = cv.getBoundingClientRect(), sx = cv.width / r.width, sy = cv.height / r.height;
+  const P = ev => ({x:(ev.clientX - r.left)*sx, y:(ev.clientY - r.top)*sy});
+  const vw = cropView(c), W = vw.w*vw.k, H = vw.h*vw.k;
+  const toF = p => ({fx:clamp((p.x - vw.ox)/W, 0, 1), fy:clamp((p.y - vw.oy)/H, 0, 1)});
+  const k0 = {...(c.crop || NOCROP)}, p0 = P(e), f0 = toF(p0);
+  const x0 = vw.ox + k0.l*W, x1 = vw.ox + (1-k0.r)*W, y0 = vw.oy + k0.t*H, y1 = vw.oy + (1-k0.b)*H, tol = 10*sx;
+  const nearL = Math.abs(p0.x - x0) < tol, nearR = Math.abs(p0.x - x1) < tol, nearT = Math.abs(p0.y - y0) < tol, nearB = Math.abs(p0.y - y1) < tol;
+  const inside = p0.x > x0 && p0.x < x1 && p0.y > y0 && p0.y < y1;
+  const inBandY = p0.y > y0 - tol && p0.y < y1 + tol, inBandX = p0.x > x0 - tol && p0.x < x1 + tol;
+  let mode;
+  if (!hasCrop(c)) mode = 'new';                  // まだ切り抜いていないときは、ドラッグで新しく囲む
+  else if ((nearL || nearR) && inBandY || (nearT || nearB) && inBandX) mode = 'edge';
+  else if (inside) mode = 'move'; else mode = 'new';
+  const before = snap(), MIN = 0.03;
+  cv.setPointerCapture(e.pointerId);
+  const mv = ev => {
+    const f = toF(P(ev)); let k = {...k0};
+    if (mode === 'edge'){
+      if (nearL && inBandY) k.l = clamp(f.fx, 0, 1 - k0.r - MIN);
+      if (nearR && inBandY) k.r = clamp(1 - f.fx, 0, 1 - k0.l - MIN);
+      if (nearT && inBandX) k.t = clamp(f.fy, 0, 1 - k0.b - MIN);
+      if (nearB && inBandX) k.b = clamp(1 - f.fy, 0, 1 - k0.t - MIN);
+    } else if (mode === 'move'){
+      const w = 1 - k0.l - k0.r, h = 1 - k0.t - k0.b;
+      const l = clamp(k0.l + (f.fx - f0.fx), 0, 1 - w), t = clamp(k0.t + (f.fy - f0.fy), 0, 1 - h);
+      k = {l, t, r:1 - w - l, b:1 - h - t};
+    } else {
+      const ax = Math.min(f0.fx, f.fx), bx = Math.max(f0.fx, f.fx), ay = Math.min(f0.fy, f.fy), by = Math.max(f0.fy, f.fy);
+      if (bx - ax < MIN || by - ay < MIN) return;
+      k = {l:ax, r:1 - bx, t:ay, b:1 - by};
+    }
+    c.crop = k;
+  };
+  const up = () => {
+    cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up);
+    if (c.crop && !hasCrop(c)) c.crop = null;
+    pushUndo(before); render();
+  };
+  cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
+});
+
+/* ---------- プレビュー再生 ---------- */
 let actx = null;
 const clipEls = new Map(), audEls = new Map();
 let playClock0 = 0, playT0 = 0;
@@ -1013,7 +1369,6 @@ function getEl(map, item, tag){
     if (o){ o.v.pause(); o.v.removeAttribute('src'); o.v.load(); }
     const v = document.createElement(tag);
     v.preload = 'auto'; v.playsInline = true; v.src = media(item.mediaId).url;
-    v.preservesPitch = true; v.mozPreservesPitch = true; v.webkitPreservesPitch = true;
     o = {v, mediaId:item.mediaId, g:null};
     wireAudio(o); map.set(item.id, o);
   }
@@ -1026,6 +1381,7 @@ function setVol(o, g){
 function clockNow(){ return actx && actx.state === 'running' ? actx.currentTime : performance.now()/1000; }
 function startPlay(){
   if (!S.clips.length && !S.audios.length) return;
+  if (S.cropEdit){ S.cropEdit = null; render(); }
   ensureActx();
   if (S.t >= totalDur() - 1e-3) S.t = 0;
   S.playing = true; playClock0 = clockNow(); playT0 = S.t;
@@ -1043,13 +1399,14 @@ function seekTo(t){
 }
 function syncMedia(){
   const L = layout(), cur = clipAt(S.t, L);
-  // 映像
   const curId = cur ? cur.c.id : null;
   for (const [id, o] of clipEls) if (id !== curId && !o.v.paused) o.v.pause();
   if (cur){
     const c = cur.c, o = getEl(clipEls, c, 'video'), v = o.v;
     const src = c.in + (S.t - cur.start) * c.speed;
     if (v.playbackRate !== c.speed) v.playbackRate = c.speed;
+    const pp = c.keepPitch !== false;
+    if (v.preservesPitch !== pp){ v.preservesPitch = pp; v.webkitPreservesPitch = pp; }
     setVol(o, c.mute ? 0 : c.gain);
     if (S.playing){
       if (v.paused){ if (Math.abs(v.currentTime - src) > 0.03) v.currentTime = src; v.play().catch(()=>{}); }
@@ -1058,14 +1415,12 @@ function syncMedia(){
       if (!v.paused) v.pause();
       if (Math.abs(v.currentTime - src) > 0.004 && !v.seeking) v.currentTime = src + 0.001;
     }
-    // 次のクリップを頭出ししておく
     const i = L.indexOf(cur), nx = L[i+1];
     if (S.playing && nx && cur.end - S.t < 1.5){
       const on = getEl(clipEls, nx.c, 'video');
       if (on.v.paused && !on.v.seeking && Math.abs(on.v.currentTime - nx.c.in) > 0.03) on.v.currentTime = nx.c.in;
     }
   }
-  // 差し替え音声
   for (const a of S.audios){
     const len = a.out - a.in;
     const active = S.playing && S.t >= a.start && S.t < a.start + len;
@@ -1081,30 +1436,24 @@ function syncMedia(){
   }
   for (const [id, o] of audEls) if (!S.audios.some(a => a.id === id) && !o.v.paused) o.v.pause();
 }
-function drawFit(g, src, sw, sh, W, H, mode){
-  if (!sw || !sh) return;
-  const k = mode === 'fill' ? Math.max(W/sw, H/sh) : Math.min(W/sw, H/sh);
-  const dw = sw*k, dh = sh*k;
-  g.drawImage(src, (W-dw)/2, (H-dh)/2, dw, dh);
-}
 function resizeCanvas(){
   const [w, h] = outSize(); const k = Math.min(1, 960 / Math.max(w, h));
   const cw = Math.round(w*k), ch = Math.round(h*k);
   if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
 }
 function drawPreview(){
-  cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height);
-  const cur = clipAt(S.t); if (!cur) return;
-  const o = clipEls.get(cur.c.id); if (!o) return;
-  const v = o.v;
-  if (v.readyState >= 2){ cx.imageSmoothingQuality = 'high'; drawFit(cx, v, v.videoWidth, v.videoHeight, cv.width, cv.height, fitOf(cur.c)); }
+  if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
+  const cur = clipAt(S.t);
+  if (!cur){ cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); return; }
+  const o = clipEls.get(cur.c.id), v = o && o.v;
+  if (v && v.readyState >= 2) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, cur.c);
+  else { cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); }
 }
 function tick(){
   if (S.playing){
     S.t = playT0 + (clockNow() - playClock0);
     const end = totalDur();
     if (S.t >= end){ S.t = end; stopPlay(); }
-    // 再生位置が見えなくなったら追いかける
     const x = S.t * S.pps - tlwrap.scrollLeft;
     if (x > tlwrap.clientWidth - 40 || x < 0) tlwrap.scrollLeft = S.t * S.pps - 60;
   }
@@ -1139,7 +1488,7 @@ function step(n){ stopPlay(); const f = fpsv(); seekTo((Math.round(S.t * f) + n)
 window.addEventListener('keydown', e => {
   if (exporting) return;
   const tag = (e.target.tagName || '').toLowerCase();
-  if ((tag === 'input' && e.target.type !== 'range' && e.target.type !== 'checkbox') || tag === 'select' || tag === 'textarea') return;
+  if ((tag === 'input' && !['range','checkbox','radio'].includes(e.target.type)) || tag === 'select' || tag === 'textarea') return;
   const k = e.key;
   if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')){ e.preventDefault(); redo(); return; }
@@ -1157,10 +1506,11 @@ window.addEventListener('keydown', e => {
     case 'o': case 'O': $('#bOut').click(); break;
     case 'x': case 'X': doCutRange(); break;
     case 'Delete': case 'Backspace': e.preventDefault(); doDelete(); break;
-    case 'Escape': S.sel = null; S.markIn = S.markOut = null; render(); break;
+    case 'Enter': if (S.cropEdit){ S.cropEdit = null; render(); } break;
+    case 'Escape': S.sel = null; S.cropEdit = null; S.markIn = S.markOut = null; render(); break;
     case '+': case '=': zoom(1.5); break;
     case '-': zoom(1/1.5); break;
-    case 'ArrowUp': case 'ArrowDown': {          // 前後のつなぎ目へ
+    case 'ArrowUp': case 'ArrowDown': {
       e.preventDefault(); stopPlay();
       const pts = [0, ...layout().map(o => o.end)];
       const t = k === 'ArrowUp' ? [...pts].reverse().find(p => p < S.t - 1e-3) : pts.find(p => p > S.t + 1e-3);
@@ -1172,47 +1522,292 @@ window.addEventListener('resize', () => { renderTL(); });
 window.addEventListener('beforeunload', e => { if (S.clips.length){ e.preventDefault(); e.returnValue = ''; } });
 
 /* ====================================================================
+   コマの取り出し（素材 → 1コマずつ）
+   ・MP4/MOV で解読できるもの：WebCodecs で直接解読（再生より速い）
+   ・それ以外（webm など）：見えない video 要素で再生しながら拾う
+   どちらも {t: 素材の時刻(秒), src, sw, sh, srcRot, close()} を順に返す
+   ==================================================================== */
+async function* decodeFrames(m, dm, a, b){
+  const N = dm.n, P = dm.pres;
+  // a より前で一番近いキーフレームから
+  let k0 = -1;
+  for (const i of dm.keysByPres){ if (P[i] <= a + 1e-4) k0 = i; else break; }
+  if (k0 < 0) k0 = dm.keysByPres[0];
+  const q = []; let err = null, wake = null, flushed = false;
+  const sig = () => { if (wake){ const w = wake; wake = null; w(); } };
+  const dec = new VideoDecoder({output: fr => { q.push(fr); sig(); }, error: e => { err = e; sig(); }});
+  dec.addEventListener('dequeue', sig);
+  dec.configure(dm.vcfg);
+  const rd = new Reader(m.file); let i = k0, feeding = true;
+  const stopAt = b + 0.6;
+  try {
+    while (true){
+      while (feeding && dec.decodeQueueSize < 6 && q.length < 6){
+        if (i >= N || dm.dtsSec(i) > stopAt){ feeding = false; dec.flush().then(() => { flushed = true; sig(); }, e => { err = err || e; sig(); }); break; }
+        const data = await rd.read(dm.offs[i], dm.size[i]);
+        dec.decode(new EncodedVideoChunk({type: dm.key[i] ? 'key' : 'delta', timestamp: Math.round(P[i]*1e6), duration: Math.round(dm.dur[i]/dm.ts*1e6), data}));
+        i++;
+      }
+      if (err) throw err;
+      if (q.length){
+        const fr = q.shift();
+        yield {t: fr.timestamp/1e6, src: fr, sw: fr.displayWidth, sh: fr.displayHeight, srcRot: dm.rot, close(){ try{ fr.close(); }catch(e){} }};
+        continue;
+      }
+      if (!feeding && flushed) return;
+      await new Promise(r => { wake = r; if (feeding && dec.decodeQueueSize < 6) setTimeout(sig, 0); });
+    }
+  } finally {
+    for (const fr of q) try{ fr.close(); }catch(e){}
+    try { dec.close(); } catch(e){}
+  }
+}
+async function* playFrames(m, a, b, rate){
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = m.url;
+  await once(v, 'loadedmetadata', 20000);
+  const q = []; let done = false, err = null, wake = null;
+  const sig = () => { if (wake){ const w = wake; wake = null; w(); } };
+  const pool = [];
+  const grab = t => {
+    const c = pool.pop() || document.createElement('canvas');
+    if (c.width !== v.videoWidth || c.height !== v.videoHeight){ c.width = v.videoWidth; c.height = v.videoHeight; }
+    c.getContext('2d').drawImage(v, 0, 0);
+    q.push({t, src:c, sw:c.width, sh:c.height, srcRot:0, close(){ if (pool.length < 12) pool.push(c); }});
+    sig();
+  };
+  try { v.currentTime = a + 0.0005; await once(v, 'seeked', 20000); }
+  catch(e){ if (v.readyState < 2) await once(v, 'loadeddata', 20000); }
+  grab(v.currentTime);
+  let lastCb = performance.now();
+  const onFrame = (now, md) => {
+    if (done) return;
+    lastCb = performance.now(); grab(md.mediaTime);
+    if (md.mediaTime >= b){ done = true; v.pause(); sig(); return; }
+    if (q.length > 6) v.pause();
+    v.requestVideoFrameCallback(onFrame);
+  };
+  v.addEventListener('ended', () => { done = true; sig(); });
+  const wd = setInterval(() => {
+    if (done) return;
+    if (!v.paused && performance.now() - lastCb > 4000){
+      if (v.currentTime >= Math.min(b, v.duration) - 0.05){ done = true; sig(); }
+      else { lastCb = performance.now(); v.play().catch(()=>{}); }
+    }
+  }, 1000);
+  v.playbackRate = rate;
+  if (v.currentTime < b){ v.requestVideoFrameCallback(onFrame); v.play().catch(e => { err = e; sig(); }); } else done = true;
+  try {
+    while (true){
+      if (q.length){
+        yield q.shift();
+        if (!done && v.paused && q.length < 3){ lastCb = performance.now(); v.play().catch(()=>{}); }
+        continue;
+      }
+      if (err) throw err;
+      if (done) return;
+      await new Promise(r => wake = r);
+    }
+  } finally {
+    done = true; clearInterval(wd); v.pause(); v.removeAttribute('src'); v.load();
+    for (const x of q) x.close();
+  }
+}
+async function openFrames(m, a, b, speed){
+  const dm = await demux(m);
+  if (dm && dm.editOK && await decoderOK(dm)) return decodeFrames(m, dm, a, b);
+  return playFrames(m, a, b, clamp(speed, 1, 4));
+}
+
+/* ====================================================================
+   スーパースロー: 2コマの間の動きを計算して、中間のコマを作る
+   動きの計算は縮小した白黒画像で（ピラミッド＋ルーカス・カナデ法）、
+   作るのは原寸で（前後のコマを動きに沿ってずらして混ぜる）
+   ==================================================================== */
+const FlowW = 384;
+function grayFrom(canvas, w, h){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(canvas, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, out = new Float32Array(w*h);
+  for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = 0.299*d[j] + 0.587*d[j+1] + 0.114*d[j+2];
+  return out;
+}
+function half(img, w, h){
+  const w2 = w >> 1, h2 = h >> 1, o = new Float32Array(w2*h2);
+  for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++){
+    const i = (2*y)*w + 2*x; o[y*w2+x] = (img[i] + img[i+1] + img[i+w] + img[i+w+1]) * 0.25;
+  }
+  return o;
+}
+function boxBlur(src, w, h, r){
+  const tmp = new Float32Array(w*h), out = new Float32Array(w*h), n = 2*r + 1;
+  for (let y = 0; y < h; y++){
+    let s = 0; const row = y*w;
+    for (let x = -r; x <= r; x++) s += src[row + clamp(x, 0, w-1)];
+    for (let x = 0; x < w; x++){ tmp[row+x] = s / n; s += src[row + Math.min(w-1, x+r+1)] - src[row + Math.max(0, x-r)]; }
+  }
+  for (let x = 0; x < w; x++){
+    let s = 0;
+    for (let y = -r; y <= r; y++) s += tmp[clamp(y, 0, h-1)*w + x];
+    for (let y = 0; y < h; y++){ out[y*w+x] = s / n; s += tmp[Math.min(h-1, y+r+1)*w + x] - tmp[Math.max(0, y-r)*w + x]; }
+  }
+  return out;
+}
+function sampleF(img, w, h, x, y){
+  x = clamp(x, 0, w - 1.001); y = clamp(y, 0, h - 1.001);
+  const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0*w + x0;
+  return (img[i]*(1-fx) + img[i+1]*fx) * (1-fy) + (img[i+w]*(1-fx) + img[i+w+1]*fx) * fy;
+}
+function flowLK(A, B, w, h){            // A→B の動き (u,v) を返す
+  const pyr = [{A, B, w, h}];
+  while (pyr[pyr.length-1].w > 48 && pyr.length < 5){
+    const p = pyr[pyr.length-1];
+    pyr.push({A:half(p.A, p.w, p.h), B:half(p.B, p.w, p.h), w:p.w >> 1, h:p.h >> 1});
+  }
+  let u = null, v = null;
+  for (let L = pyr.length - 1; L >= 0; L--){
+    const {A:I0, B:I1, w:lw, h:lh} = pyr[L], n = lw*lh;
+    if (!u){ u = new Float32Array(n); v = new Float32Array(n); }
+    else {
+      const pw = pyr[L+1].w, ph = pyr[L+1].h, nu = new Float32Array(n), nv = new Float32Array(n);
+      for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++){
+        nu[y*lw+x] = 2*sampleF(u, pw, ph, x/2, y/2); nv[y*lw+x] = 2*sampleF(v, pw, ph, x/2, y/2);
+      }
+      u = nu; v = nv;
+    }
+    const Ix = new Float32Array(n), Iy = new Float32Array(n);
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++){
+      const i = y*lw + x;
+      Ix[i] = (I0[y*lw + Math.min(lw-1, x+1)] - I0[y*lw + Math.max(0, x-1)]) * 0.5;
+      Iy[i] = (I0[Math.min(lh-1, y+1)*lw + x] - I0[Math.max(0, y-1)*lw + x]) * 0.5;
+    }
+    const Ixx = new Float32Array(n), Ixy = new Float32Array(n), Iyy = new Float32Array(n);
+    for (let i = 0; i < n; i++){ Ixx[i] = Ix[i]*Ix[i]; Ixy[i] = Ix[i]*Iy[i]; Iyy[i] = Iy[i]*Iy[i]; }
+    const R = 3, Sxx = boxBlur(Ixx, lw, lh, R), Sxy = boxBlur(Ixy, lw, lh, R), Syy = boxBlur(Iyy, lw, lh, R);
+    const iters = L === 0 ? 3 : 4, xt = new Float32Array(n), yt = new Float32Array(n);
+    for (let it = 0; it < iters; it++){
+      for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++){
+        const i = y*lw + x, d = sampleF(I1, lw, lh, x + u[i], y + v[i]) - I0[i];
+        xt[i] = Ix[i]*d; yt[i] = Iy[i]*d;
+      }
+      const Sxt = boxBlur(xt, lw, lh, R), Syt = boxBlur(yt, lw, lh, R);
+      for (let i = 0; i < n; i++){
+        const a = Sxx[i] + 2, b = Sxy[i], c = Syy[i] + 2, det = a*c - b*b;
+        u[i] -= (c*Sxt[i] - b*Syt[i]) / det;
+        v[i] -= (a*Syt[i] - b*Sxt[i]) / det;
+      }
+    }
+    u = boxBlur(u, lw, lh, 1); v = boxBlur(v, lw, lh, 1);
+  }
+  return {u, v};
+}
+class Interp {
+  constructor(W, H){
+    this.W = W; this.H = H; this.fw = Math.min(FlowW, W); this.fh = Math.max(8, Math.round(H * this.fw / W));
+    this.key = null; this.out = document.createElement('canvas'); this.out.width = W; this.out.height = H;
+    this.og = this.out.getContext('2d', {willReadFrequently:true});
+  }
+  prepare(cA, cB, key){
+    if (this.key === key) return;
+    const {fw, fh, W, H} = this;
+    const gA = grayFrom(cA, fw, fh), gB = grayFrom(cB, fw, fh);
+    this.f01 = flowLK(gA, gB, fw, fh); this.f10 = flowLK(gB, gA, fw, fh);
+    const rd = c => { const g = c.getContext('2d', {willReadFrequently:true}); return g.getImageData(0, 0, W, H).data; };
+    this.pA = rd(cA); this.pB = rd(cB); this.key = key;
+  }
+  frame(t){
+    const {W, H, fw, fh, pA, pB} = this, s = fw / W, inv = 1 / s;
+    const img = this.og.createImageData(W, H), o = img.data;
+    const {u:u01, v:v01} = this.f01, {u:u10, v:v10} = this.f10;
+    const a1 = -(1-t)*t, a2 = t*t, b1 = (1-t)*(1-t), b2 = -t*(1-t);
+    const px = (P, x, y, k) => {
+      x = clamp(x, 0, W - 1.001); y = clamp(y, 0, H - 1.001);
+      const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = (y0*W + x0) * 4, j = i + W*4;
+      return (P[i+k]*(1-fx) + P[i+4+k]*fx) * (1-fy) + (P[j+k]*(1-fx) + P[j+4+k]*fx) * fy;
+    };
+    for (let y = 0; y < H; y++){
+      const fy = y * s;
+      for (let x = 0; x < W; x++){
+        const fx = x * s;
+        const U01 = sampleF(u01, fw, fh, fx, fy) * inv, V01 = sampleF(v01, fw, fh, fx, fy) * inv;
+        const U10 = sampleF(u10, fw, fh, fx, fy) * inv, V10 = sampleF(v10, fw, fh, fx, fy) * inv;
+        const x0 = x + a1*U01 + a2*U10, y0 = y + a1*V01 + a2*V10;
+        const x1 = x + b1*U01 + b2*U10, y1 = y + b1*V01 + b2*V10;
+        const k = (y*W + x) * 4;
+        for (let ch = 0; ch < 3; ch++) o[k+ch] = (1-t)*px(pA, x0, y0, ch) + t*px(pB, x1, y1, ch);
+        o[k+3] = 255;
+      }
+    }
+    this.og.putImageData(img, 0, 0);
+    return this.out;
+  }
+}
+
+/* ====================================================================
    書き出し
    ==================================================================== */
 let exporting = false, cancelExport = false, lastLoud = null;
-function modal(show){ $('#modal').style.display = show ? 'flex' : 'none'; }
-function prog(p, stage){ $('#prog div').style.width = (clamp(p,0,1)*100).toFixed(1) + '%'; if (stage != null) $('#mStage').textContent = stage; }
-const nextTick = () => new Promise(r => setTimeout(r, 0));
+function modal(show){ $('#modal').style.display = show ? 'flex' : 'none'; if (!show){ const v = $('#mVideo'); v.pause(); v.removeAttribute('src'); v.style.display = 'none'; $('#modal').classList.remove('wide'); } }
+function prog(p, stage){ if (p != null) $('#prog div').style.width = (clamp(p,0,1)*100).toFixed(1) + '%'; if (stage != null) $('#mStage').textContent = stage; }
+function openModal(title, note){
+  $('#mTitle').textContent = title; $('#mCancel').style.display = ''; $('#mClose').style.display = 'none';
+  $('#mNote').textContent = note || ''; $('#prog').style.display = ''; modal(true); prog(0, '準備しています');
+}
+function closeModalButtons(){ $('#mCancel').style.display = 'none'; $('#mClose').style.display = ''; }
+$('#mCancel').onclick = () => { cancelExport = true; };
+$('#mClose').onclick = () => modal(false);
 
 async function doExport(){
   if (!S.clips.length){ toast('映像クリップがありません'); return; }
   if (!('VideoEncoder' in window) || !('AudioEncoder' in window)){
     alert('このブラウザは書き出しに対応していません。Chrome か Edge の新しい版で開いてください。'); return;
   }
-  stopPlay();
+  stopPlay(); S.cropEdit = null; render();
   exporting = true; cancelExport = false; lastLoud = null;
-  $('#mTitle').textContent = '書き出し中'; $('#mCancel').style.display = ''; $('#mClose').style.display = 'none';
-  $('#mNote').textContent = '書き出し中は、このタブを前面に出したままにしてください（裏に回すと止まります）。';
-  modal(true); prog(0, '準備しています');
+  openModal('書き出し中', '書き出し中は、このタブを前面に出したままにしてください。');
   try {
-    const blob = await exportMP4(p => prog(p.p, p.stage));
-    if (!blob) { modal(false); toast('書き出しを中止しました'); return; }
+    const r = await exportTimeline(layout(), {}, (p, s) => prog(p, s));
+    if (!r) { modal(false); toast('書き出しを中止しました'); return; }
     const d = new Date(), p2 = n => String(n).padStart(2,'0');
     const name = `movie_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.mp4`;
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    prog(1, `できました：${name}（${(blob.size/1048576).toFixed(1)} MB）`);
+    prog(1, `できました：${name}（${(r.blob.size/1048576).toFixed(1)} MB・${r.secs.toFixed(0)}秒）`);
     $('#mTitle').textContent = '書き出し完了';
     const ld = lastLoud;
-    $('#mNote').textContent = 'ダウンロードフォルダに保存されました。' + (ld ? `　音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
+    $('#mNote').textContent = `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
   } catch(err){
     console.error(err);
     $('#mTitle').textContent = '書き出しに失敗しました';
     $('#mStage').textContent = String(err && err.message || err);
     $('#mNote').textContent = '';
   } finally {
-    exporting = false;
-    $('#mCancel').style.display = 'none'; $('#mClose').style.display = '';
+    exporting = false; closeModalButtons();
   }
 }
-$('#mCancel').onclick = () => { cancelExport = true; };
-$('#mClose').onclick = () => modal(false);
+// スーパースローの確認: このクリップだけ小さめに仕上げて見せる
+async function previewInterp(c){
+  if (!('VideoEncoder' in window)){ alert('このブラウザでは使えません。Chrome か Edge で開いてください。'); return; }
+  stopPlay(); S.cropEdit = null;
+  const d = clipDur(c);
+  if (d > 30 && !confirm(`このクリップは仕上がり ${secStr(d)} あります。補間の確認に時間がかかりますが、続けますか？`)) return;
+  exporting = true; cancelExport = false;
+  openModal('スーパースローを確認中', '補間した仕上がりを作っています（確認用に小さめのサイズ）。');
+  try {
+    let [W, H] = outSize(); const k = Math.min(1, 640 / Math.max(W, H));
+    W = Math.max(2, Math.round(W*k/2)*2); H = Math.max(2, Math.round(H*k/2)*2);
+    const r = await exportTimeline([{c, start:0, end:d}], {preview:true, size:[W, H], clipAudioOnly:true, noNorm:true}, (p, s) => prog(p, s));
+    if (!r){ modal(false); return; }
+    $('#mTitle').textContent = 'スーパースローの確認'; $('#prog').style.display = 'none';
+    $('#mStage').textContent = `${secStr(d)}・作るのにかかった時間 ${r.secs.toFixed(0)}秒（本番の大きさだと、だいたい ${(r.secs / (k*k) / 60).toFixed(1)}分）`;
+    $('#mNote').textContent = '気になるゆがみがあれば、補間を外すか速度を変えてください。';
+    const v = $('#mVideo'); v.src = URL.createObjectURL(r.blob); v.style.display = 'block'; $('#modal').classList.add('wide'); v.play().catch(()=>{});
+  } catch(err){
+    console.error(err);
+    $('#mTitle').textContent = '確認に失敗しました'; $('#mStage').textContent = String(err && err.message || err);
+  } finally { exporting = false; closeModalButtons(); }
+}
 
 async function pickVideoCodec(W, H, f, bitrate){
   const px = W*H*f;
@@ -1225,7 +1820,7 @@ async function pickVideoCodec(W, H, f, bitrate){
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch(e){}
     }
   }
-  throw new Error(`この解像度（${W}×${H}）の H.264 エンコードに対応していません`);
+  throw new Error(`この大きさ（${W}×${H}）の H.264 エンコードに対応していません`);
 }
 async function pickAudioCodec(){
   for (const [codec, bitrate] of [['mp4a.40.2', 192000], ['opus', 160000]]){
@@ -1234,19 +1829,48 @@ async function pickAudioCodec(){
   }
   throw new Error('音声のエンコード（AAC / Opus）に対応していません');
 }
+function toU8(d){ return d instanceof Uint8Array ? d.slice() : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)) : new Uint8Array(d.slice(0)); }
+const sameBytes = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
 
-async function exportMP4(report){
-  const [W, H] = outSize(), [fn, fd] = FPS[S.out.fps], f = fn/fd;
-  const L = layout(), T = L[L.length-1].end;
-  const N = Math.max(1, Math.round(T * f));
+// そのままつなげるか（作り直さなくていいか）
+function copyable(c, dm, CW, CH, outRot){
+  return !!dm && dm.editOK && /^avc1$/.test(dm.codec) && !!dm.desc && dm.lenSize >= 1 &&
+    c.speed === 1 && !c.rot && !hasCrop(c) && dm.rot === outRot && dm.codedW === CW && dm.codedH === CH;
+}
+// avcC の SPS/PPS を、長さ4バイトの NAL として並べたもの（途中で設定が変わるときにキーフレームの前に入れる）
+function paramNALs(avcC){
+  const out = []; let p = 6; const ns = avcC[5] & 31;
+  for (let i = 0; i < ns; i++){ const l = (avcC[p] << 8) | avcC[p+1]; out.push(avcC.subarray(p+2, p+2+l)); p += 2 + l; }
+  const np = avcC[p++];
+  for (let i = 0; i < np; i++){ const l = (avcC[p] << 8) | avcC[p+1]; out.push(avcC.subarray(p+2, p+2+l)); p += 2 + l; }
+  let n = 0; for (const x of out) n += 4 + x.length;
+  const r = new Uint8Array(n), dv = new DataView(r.buffer); let o = 0;
+  for (const x of out){ dv.setUint32(o, x.length); r.set(x, o + 4); o += 4 + x.length; }
+  return r;
+}
+function toLen4(data, ls){           // NAL の長さの書き方を 4 バイトにそろえる
+  if (ls === 4) return data;
+  const parts = []; let p = 0, n = 0;
+  while (p + ls <= data.length){ let l = 0; for (let i = 0; i < ls; i++) l = (l << 8) | data[p+i]; p += ls; parts.push(data.subarray(p, p+l)); n += 4 + l; p += l; }
+  const r = new Uint8Array(n), dv = new DataView(r.buffer); let o = 0;
+  for (const x of parts){ dv.setUint32(o, x.length); r.set(x, o+4); o += 4 + x.length; }
+  return r;
+}
+
+// L: タイムライン（start から並んだもの）。 opts: {preview, size, clipAudioOnly, noNorm}
+async function exportTimeline(L, opts, report){
+  const t0 = performance.now();
+  const base = L[0].start, T = L[L.length-1].end - base;
+  const [W, H] = opts.size || outSize();
+  const [fn, fd] = FPS[fpsKey()], f = fn/fd;
   const bitrate = Math.round(clamp(W*H*f*S.out.q, 1e6, 80e6));
 
   // ---- 音声 ----
-  report({p:0, stage:'音声をまとめています'});
-  const mix = await buildMix(L, N / f, s => report({p:0.02, stage:s}));
+  report(0, '音声をまとめています');
+  const mix = await buildMix(L, base, T, opts, s => report(0.01, s));
   if (cancelExport) return null;
-  report({p:0.03, stage:'音量を整えています'}); await nextTick();
-  lastLoud = finishMix(mix);
+  report(0.03, '音量を整えています'); await nextTick();
+  if (!opts.noNorm) lastLoud = finishMix(mix); else limiter(mix, -1);
   const acfg = await pickAudioCodec();
   const aChunks = []; let aDesc = null, aErr = null;
   const ae = new AudioEncoder({
@@ -1261,112 +1885,230 @@ async function exportMP4(report){
     data.set(mix[0].subarray(p, p+n), 0); data.set(mix[1].subarray(p, p+n), n);
     const ad = new AudioData({format:'f32-planar', sampleRate:SR, numberOfFrames:n, numberOfChannels:2, timestamp:Math.round(p*1e6/SR), data});
     ae.encode(ad); ad.close();
-    if (ae.encodeQueueSize > 64){ await nextTick(); report({p:0.05*p/len, stage:'音声を圧縮しています'}); }
+    if (ae.encodeQueueSize > 64) await nextTick();
     if (aErr) throw aErr;
   }
   await ae.flush(); ae.close();
   if (aErr) throw aErr;
   if (cancelExport) return null;
 
-  // ---- 映像 ----
-  const vcfg = await pickVideoCodec(W, H, f, bitrate);
-  const vChunks = []; let vDesc = null, vErr = null;
-  const ve = new VideoEncoder({
-    output: (ch, md) => { const b = new Uint8Array(ch.byteLength); ch.copyTo(b); vChunks.push({data:b, ts:ch.timestamp, key:ch.type === 'key'});
-                          if (md && md.decoderConfig && md.decoderConfig.description) vDesc = toU8(md.decoderConfig.description); },
-    error: e => { vErr = e; }
-  });
-  ve.configure(vcfg);
-  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-  const g = canvas.getContext('2d', {alpha:false}); g.imageSmoothingQuality = 'high';
+  // ---- 映像の段取り: そのままつなぐ部分と、作り直す部分に分ける ----
+  report(0.05, '段取りを考えています');
+  let outRot = 0;
+  const ref = refClip();
+  if (!opts.preview && ref && S.out.res === 'ref' && !opts.size){
+    const rdm = await demux(media(ref.mediaId));
+    if (rdm && copyable(ref, rdm, rdm.codedW, rdm.codedH, rdm.rot)){
+      const [ow, oh] = rdm.rot % 180 ? [rdm.codedH, rdm.codedW] : [rdm.codedW, rdm.codedH];
+      if (ow === W && oh === H) outRot = rdm.rot;
+    }
+  }
+  const [CW, CH] = outRot % 180 ? [H, W] : [W, H];
+  const segs = [];
+  for (const o of L){
+    const c = o.c, m = media(c.mediaId), ts = o.start - base, te = o.end - base;
+    const dm = opts.preview ? null : await demux(m);
+    if (copyable(c, dm, CW, CH, outRot)){
+      const P = dm.pres, keys = dm.keysByPres, eps = 1e-3;
+      const toEnd = c.out >= dm.endPres - 0.5/(dm.fps||30);
+      const k1 = keys.find(i => P[i] >= c.in - eps);
+      let k2 = null; if (!toEnd) for (const i of keys) if (P[i] <= c.out + eps) k2 = i;
+      const cs = k1 != null ? P[k1] : Infinity, ce = toEnd ? c.out : (k2 != null ? P[k2] : -Infinity);
+      if (k1 != null && ce - cs > 0.2){
+        const at = x => ts + (x - c.in);
+        if (cs - c.in > 0.5/f) segs.push({kind:'enc', o, c, ts, te:at(cs)});
+        segs.push({kind:'copy', o, c, dm, m, ts:at(cs), te: toEnd ? te : at(ce), d1: k1, d2: toEnd ? dm.n : k2, toEnd});
+        if (!toEnd && c.out - ce > 0.5/f) segs.push({kind:'enc', o, c, ts:at(ce), te});
+        continue;
+      }
+    }
+    segs.push({kind:'enc', o, c, ts, te});
+  }
+  // 作るコマの番号（出力の fps の格子）
+  let encTotal = 0, copyTotal = 0;
+  for (const s of segs){
+    if (s.kind === 'enc'){ s.i0 = Math.ceil(s.ts*f - 1e-6); s.i1 = Math.ceil(s.te*f - 1e-6); if (s === segs[segs.length-1]) s.i1 = Math.max(s.i1, Math.round(T*f)); encTotal += Math.max(0, s.i1 - s.i0) * (s.c.interp && s.c.speed < 1 ? 4 : 1); }
+    else copyTotal += s.d2 - s.d1;
+  }
+  const work = encTotal + copyTotal * 0.02 + 1;
+  let done = 0;
+  const bump = n => { done += n; report(0.06 + 0.9 * done / work); };
+
+  // ---- 作り直す部分のエンコーダー ----
+  let ve = null, vErr = null, encDesc = null, bucket = null, vcfg = null;
+  const ensureEnc = async () => {
+    if (ve) return;
+    vcfg = await pickVideoCodec(CW, CH, f, bitrate);
+    ve = new VideoEncoder({
+      output: (ch, md) => { const b = new Uint8Array(ch.byteLength); ch.copyTo(b); bucket.push({data:b, ts:ch.timestamp, key:ch.type === 'key'});
+                            if (md && md.decoderConfig && md.decoderConfig.description) encDesc = toU8(md.decoderConfig.description); },
+      error: e => { vErr = e; }
+    });
+    ve.configure(vcfg);
+  };
+  const disp = document.createElement('canvas'); disp.width = W; disp.height = H;
+  const anyCopy = segs.some(s => s.kind === 'copy');
+  const dg = disp.getContext('2d', {alpha:false, willReadFrequently:anyCopy});
+  const coded = outRot ? document.createElement('canvas') : disp;
+  if (outRot){ coded.width = CW; coded.height = CH; }
+  const cg = coded.getContext('2d', {alpha:false, willReadFrequently:anyCopy});
   const keyInt = Math.max(1, Math.round(f * 2));
-  let fi = 0;
-  const emit = (src, c) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    if (src) drawFit(g, src, src.videoWidth, src.videoHeight, W, H, fitOf(c));
-    const vf = new VideoFrame(canvas, {timestamp: Math.round(fi * 1e6 * fd / fn), duration: Math.round(1e6 * fd / fn)});
-    ve.encode(vf, {keyFrame: fi % keyInt === 0});
-    vf.close(); fi++;
+  const compA = document.createElement('canvas'), compB = document.createElement('canvas');
+  for (const x of [compA, compB]){ x.width = W; x.height = H; x.getContext('2d', {willReadFrequently:true}); }
+  const interp = new Interp(W, H);
+
+  // そのままつなぐ部分と混ぜるときは、作り直す部分もカメラと同じ「リミテッドレンジ」の色にそろえる
+  const limited = segs.some(s => s.kind === 'copy');
+  const matrix709 = Math.min(CW, CH) >= 720;
+  const yuvBuf = limited ? new Uint8Array(CW*CH*3/2) : null;
+  const rgbCanvas = limited && !outRot ? disp : coded;
+  const rgbCtx = limited ? rgbCanvas.getContext('2d', {willReadFrequently:true}) : null;
+  const toI420 = () => {
+    const d = rgbCtx.getImageData(0, 0, CW, CH).data, Y = yuvBuf, cw = CW >> 1, ch = CH >> 1, U = CW*CH, V = U + cw*ch;
+    const kr = matrix709 ? 0.2126 : 0.299, kb = matrix709 ? 0.0722 : 0.114, kg = 1 - kr - kb;
+    const ys = 219/255, cs = 224/255, cbk = 0.5/(1-kb), crk = 0.5/(1-kr);
+    for (let i = 0, j = 0; i < CW*CH; i++, j += 4) Y[i] = 16 + ys*(kr*d[j] + kg*d[j+1] + kb*d[j+2]) + 0.5;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++){
+      let r = 0, g = 0, b = 0;
+      for (const [dx, dy] of [[0,0],[1,0],[0,1],[1,1]]){ const j = ((2*y+dy)*CW + 2*x+dx) * 4; r += d[j]; g += d[j+1]; b += d[j+2]; }
+      r /= 4; g /= 4; b /= 4;
+      const yy = kr*r + kg*g + kb*b;
+      Y[U + y*cw + x] = 128 + cs*cbk*(b - yy) + 0.5;
+      Y[V + y*cw + x] = 128 + cs*crk*(r - yy) + 0.5;
+    }
+  };
+  const encodeCanvas = (srcCanvas, i, isKey) => {
+    let src = srcCanvas;
+    if (outRot || (limited && srcCanvas !== disp)){
+      const g2 = outRot ? cg : dg, tw = outRot ? CW : W, th = outRot ? CH : H;
+      g2.save(); g2.translate(tw/2, th/2); g2.rotate(-outRot*Math.PI/180); g2.drawImage(srcCanvas, -W/2, -H/2); g2.restore();
+      src = outRot ? coded : disp;
+    }
+    const timing = {timestamp: Math.round(i * 1e6 * fd / fn), duration: Math.round(1e6 * fd / fn)};
+    let vf;
+    if (limited){
+      toI420();
+      const pm = matrix709 ? 'bt709' : 'smpte170m';
+      vf = new VideoFrame(yuvBuf, {...timing, format:'I420', codedWidth:CW, codedHeight:CH,
+        colorSpace:{matrix:pm, primaries:matrix709 ? 'bt709' : 'smpte170m', transfer:matrix709 ? 'bt709' : 'smpte170m', fullRange:false}});
+    } else vf = new VideoFrame(src, timing);
+    ve.encode(vf, {keyFrame: isKey}); vf.close();
     if (vErr) throw vErr;
   };
-  const waitQueue = async () => { while (ve.encodeQueueSize > 8 && !vErr) await new Promise(r => setTimeout(r, 5)); };
+  const waitQ = async () => { while (ve.encodeQueueSize > 6 && !vErr) await new Promise(r => setTimeout(r, 3)); };
 
-  for (let k = 0; k < L.length; k++){
-    const o = L[k];
-    const iEnd = k === L.length - 1 ? N : Math.min(N, Math.ceil(o.end * f - 1e-6));
-    if (fi >= iEnd) continue;
-    report({p:0.05 + 0.9*fi/N, stage:`映像 ${k+1} / ${L.length} 本目：${media(o.c.mediaId).name}`});
-    await renderClipFrames(o, iEnd, f, () => fi, emit, waitQueue, n => report({p:0.05 + 0.9*n/N}), () => ve.encodeQueueSize > 8);
-    if (cancelExport){ try{ ve.close(); }catch(e){} return null; }
+  const encodeSeg = async (s) => {
+    await ensureEnc();
+    bucket = [];
+    const c = s.c, m = media(c.mediaId), sp = c.speed, oStart = s.o.start - base;
+    const srcAt = i => c.in + (i/f - oStart) * sp;
+    if (s.i1 <= s.i0){ s.samples = []; return; }
+    const a = Math.max(0, srcAt(s.i0)), b = srcAt(s.i1);
+    const useInterp = c.interp && sp < 1;
+    const it = await openFrames(m, a, b, sp);
+    let A = null, B = null, compAOf = null, compBOf = null;
+    const nxt = async () => { const r = await it.next(); return r.done ? null : r.value; };
+    const comp = (fr, canvas) => { compose(canvas.getContext('2d'), W, H, fr.src, fr.sw, fr.sh, fr.srcRot, c); };
+    try {
+      B = await nxt();
+      for (let i = s.i0; i < s.i1; i++){
+        if (cancelExport) return;
+        const st = srcAt(i);
+        while (B && B.t <= st + 1e-4){ if (A) A.close(); A = B; B = await nxt(); }
+        let out;
+        if (!A && !B) out = null;
+        else if (!A || !B || !useInterp){
+          const fr = A || B;
+          compose(dg, W, H, fr.src, fr.sw, fr.sh, fr.srcRot, c); out = disp;
+        } else {
+          const alpha = clamp((st - A.t) / Math.max(1e-6, B.t - A.t), 0, 1);
+          if (compAOf !== A){ if (compBOf === A){ compA.getContext('2d').drawImage(compB, 0, 0); } else comp(A, compA); compAOf = A; }
+          if (alpha < 0.02){ out = compA; }
+          else {
+            if (compBOf !== B){ comp(B, compB); compBOf = B; }
+            if (alpha > 0.98) out = compB;
+            else { interp.prepare(compA, compB, A.t + ':' + B.t); out = interp.frame(alpha); }
+          }
+        }
+        if (!out){ dg.fillStyle = '#000'; dg.fillRect(0, 0, W, H); out = disp; }
+        encodeCanvas(out, i, i === s.i0 || (i - s.i0) % keyInt === 0);
+        await waitQ();
+        bump(useInterp ? 4 : 1);
+        if ((i & 7) === 0) await nextTick();
+      }
+    } finally {
+      if (A) A.close(); if (B) B.close();
+      try { await it.return(); } catch(e){}
+    }
+    await ve.flush();
     if (vErr) throw vErr;
-  }
-  report({p:0.96, stage:'仕上げています'});
-  await ve.flush(); ve.close();
-  if (vErr) throw vErr;
+    // 出力のタイムラインでの時刻 (90kHz)。B フレームがあっても扱えるように並べ直して DTS を決める
+    const pts = bucket.map(x => Math.round(x.ts * VTS / 1e6));
+    const sorted = [...pts].sort((x, y) => x - y);
+    let delay = 0; for (let k = 0; k < pts.length; k++) delay = Math.max(delay, sorted[k] - pts[k]);
+    const fdur = Math.round(VTS * fd / fn);
+    s.samples = bucket.map((x, k) => ({data:x.data, key:x.key, pts:pts[k], cto:pts[k] - (sorted[k] - delay), dur:fdur}));
+    s.avcC = encDesc;
+  };
 
-  return muxMP4({
-    video:{chunks:vChunks, desc:vDesc, w:W, h:H, fn, fd},
+  const copySeg = async (s) => {
+    const dm = s.dm, c = s.c, rd = new Reader(s.m.file), oStart = s.o.start - base;
+    report(null, `そのままつないでいます：${s.m.name}`);
+    const out = [];
+    let minCto = Infinity;
+    for (let i = s.d1; i < s.d2; i++){
+      if (cancelExport) return;
+      const pres = dm.pres[i];
+      if (s.toEnd && pres >= c.out + 1e-4) continue;
+      let data = (await rd.read(dm.offs[i], dm.size[i])).slice();
+      if (dm.lenSize !== 4) data = toLen4(data, dm.lenSize);
+      const cto = Math.round((dm.cts[i] - dm.dts[i]) * VTS / dm.ts);
+      minCto = Math.min(minCto, cto);
+      out.push({data, key: !!dm.key[i], pts: Math.round((oStart + pres - c.in) * VTS), cto, dur: Math.round(dm.dur[i] * VTS / dm.ts)});
+      if ((i & 63) === 0){ bump(64 * 0.02); await nextTick(); }
+    }
+    if (minCto < 0) for (const x of out) x.cto -= minCto;
+    s.samples = out; s.avcC = dm.desc;
+  };
+
+  let encodedSegs = 0, copiedClips = new Set();
+  for (const s of segs){
+    if (s.kind === 'enc'){
+      report(null, `${s.te - s.ts < 3 && segs.some(x => x.kind === 'copy' && x.c === s.c) ? 'つなぎ目を作り直しています' : '映像を作っています'}：${media(s.c.mediaId).name}${s.c.interp && s.c.speed < 1 ? '（スーパースロー）' : ''}`);
+      await encodeSeg(s); encodedSegs++;
+    } else { await copySeg(s); copiedClips.add(s.c); }
+    if (cancelExport){ try { ve && ve.close(); } catch(e){} return null; }
+  }
+  try { ve && ve.close(); } catch(e){}
+  report(0.97, '仕上げています');
+
+  // ---- 1本の映像の並びにまとめる ----
+  const live = segs.filter(s => s.samples && s.samples.length);
+  if (!live.length) throw new Error('映像がありません');
+  // ファイルの頭に書く設定は、そのままつなぐ素材のものを優先（再生ソフトが色の扱いをそこから決めるため）
+  const outAvcC = (live.find(s => s.kind === 'copy') || live[0]).avcC;
+  const anyDiff = live.some(s => !sameBytes(s.avcC, outAvcC));
+  let Dmax = 0; for (const s of live){ s.delta = s.samples[0].cto; Dmax = Math.max(Dmax, s.delta); }
+  const vs = [];
+  for (let k = 0; k < live.length; k++){
+    const s = live[k], pre = anyDiff ? paramNALs(s.avcC) : null;
+    for (const x of s.samples){
+      let data = x.data;
+      if (pre && x.key){ const d = new Uint8Array(pre.length + data.length); d.set(pre, 0); d.set(data, pre.length); data = d; }
+      vs.push({data, key:x.key, dts: x.pts - x.cto + s.delta, comp: x.pts + Dmax, dur:x.dur});
+    }
+  }
+  for (let i = 1; i < vs.length; i++) if (vs[i].dts <= vs[i-1].dts) vs[i].dts = vs[i-1].dts + 1;
+  for (const x of vs) if (x.comp < x.dts) x.comp = x.dts;
+  const blob = muxMP4({
+    video:{samples:vs, desc:outAvcC, w:CW, h:CH, rot:outRot, mediaTime:Dmax, total:Math.round(T*VTS)},
     audio:{chunks:aChunks, desc:aDesc, codec:acfg.codec, bitrate:acfg.bitrate}
   });
-}
-function toU8(d){ return d instanceof Uint8Array ? d.slice() : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)) : new Uint8Array(d.slice(0)); }
-
-// 1 本のクリップを再生しながら、必要なコマを拾って出力に流す
-async function renderClipFrames(o, iEnd, f, getFi, emit, waitQueue, onProg, queueBusy){
-  const c = o.c, m = media(c.mediaId);
-  const v = document.createElement('video');
-  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = m.url;
-  await once(v, 'loadedmetadata', 20000);
-  const srcAt = i => c.in + (i / f - o.start) * c.speed;
-  const tol = 0.5 / f * c.speed;              // 出力の半コマぶんの余裕
-  try {
-    v.currentTime = c.in + 0.0005; await once(v, 'seeked', 20000);
-  } catch(e){ if (v.readyState < 2) await once(v, 'loadeddata', 20000); }
-  while (getFi() < iEnd && srcAt(getFi()) <= v.currentTime + tol) emit(v, c);
-  if (getFi() >= iEnd || cancelExport){ v.removeAttribute('src'); v.load(); return; }
-  await waitQueue();
-
-  await new Promise((resolve, reject) => {
-    let done = false, lastCb = performance.now(), busy = false;
-    const finish = () => { if (done) return; done = true; clearInterval(wd); v.pause(); resolve(); };
-    const fillRest = () => { try { while (getFi() < iEnd) emit(v, c); } catch(e){ reject(e); return; } finish(); };
-    const onFrame = async (now, md) => {
-      if (done) return;
-      lastCb = performance.now();
-      try {
-        while (getFi() < iEnd && srcAt(getFi()) <= md.mediaTime + tol) emit(v, c);
-      } catch(e){ done = true; clearInterval(wd); reject(e); return; }
-      onProg(getFi());
-      if (getFi() >= iEnd || cancelExport) return finish();
-      if (!busy){
-        busy = true;
-        if (queueBusy()){                    // 圧縮が追いつかないときは一時停止して待つ
-          v.pause(); await waitQueue(); lastCb = performance.now();
-          if (!done) v.play().catch(()=>{});
-        }
-        busy = false;
-      }
-      if (!done) v.requestVideoFrameCallback(onFrame);
-    };
-    v.addEventListener('ended', () => setTimeout(fillRest, 50));
-    // 止まったときの見張り
-    const wd = setInterval(() => {
-      if (done) return;
-      if (cancelExport) return finish();
-      if (performance.now() - lastCb > 4000){
-        if (v.ended || v.currentTime >= Math.min(m.duration, c.out) - 0.05) return fillRest();
-        lastCb = performance.now(); v.play().catch(()=>{});
-      }
-    }, 1000);
-    v.playbackRate = clamp(c.speed, 0.0625, 16);
-    v.requestVideoFrameCallback(onFrame);
-    v.play().catch(e => { done = true; clearInterval(wd); reject(e); });
-  });
-  v.removeAttribute('src'); v.load();
+  return {blob, secs:(performance.now() - t0)/1000, copied:copiedClips.size, encodedSegs};
 }
 
 /* ---------- 音声のミックス ---------- */
-async function buildMix(L, T, report){
+async function buildMix(L, base, T, opts, report){
   const len = Math.max(1, Math.round(T * SR));
   const mL = new Float32Array(len), mR = new Float32Array(len);
   const add = (chs, at, gain, maxLen) => {
@@ -1390,26 +2132,43 @@ async function buildMix(L, T, report){
     if (!m.buf && m.kind === 'video' && m.duration > 1200) dropAfter.add(m);
     const buf = await getBuffer(m); if (!buf) continue;
     let seg = slice(buf, c.in, c.out);
-    if (Math.abs(c.speed - 1) > 1e-6){ report(`音の高さを保ったまま速度を変えています（映像 ${k+1}）`); await nextTick(); seg = timeStretch(seg, c.speed); }
-    add(seg, Math.round(o.start*SR), c.gain, Math.round((o.end - o.start)*SR));
+    if (Math.abs(c.speed - 1) > 1e-6){
+      if (c.keepPitch !== false){ report(`音の高さを保ったまま速度を変えています（映像 ${k+1}）`); await nextTick(); seg = timeStretch(seg, c.speed); }
+      else seg = resample(seg, c.speed);
+    }
+    add(seg, Math.round((o.start - base)*SR), c.gain, Math.round((o.end - o.start)*SR));
     if (cancelExport) return [mL, mR];
   }
-  for (const a of S.audios){
+  if (!opts.clipAudioOnly) for (const a of S.audios){
     const m = media(a.mediaId), buf = await getBuffer(m); if (!buf) continue;
-    const at = Math.round(a.start*SR); if (at >= len) continue;
-    add(slice(buf, a.in, a.out), at, a.gain, Math.round((a.out - a.in)*SR));
+    const at = Math.round((a.start - base)*SR); if (at >= len || at + (a.out-a.in)*SR <= 0) continue;
+    let seg = slice(buf, a.in, a.out), st = at;
+    if (st < 0){ seg = seg.map(x => x.subarray(-st)); st = 0; }
+    add(seg, st, a.gain, seg[0].length);
   }
   for (const m of dropAfter) m.buf = null;
   return [mL, mR];
+}
+// テープのように速度を変える（音の高さも変わる）
+function resample(chs, speed){
+  const n = Math.max(1, Math.floor(chs[0].length / speed));
+  return chs.map(x => {
+    const y = new Float32Array(n), N = x.length;
+    for (let i = 0; i < n; i++){
+      const p = i * speed, j = p | 0, t = p - j;
+      const xm = x[Math.max(0, j-1)], x0 = x[Math.min(N-1, j)], x1 = x[Math.min(N-1, j+1)], x2 = x[Math.min(N-1, j+2)];
+      y[i] = x0 + 0.5*t*(x1 - xm + t*(2*xm - 5*x0 + 4*x1 - x2 + t*(3*(x0 - x1) + x2 - xm)));
+    }
+    return y;
+  });
 }
 
 /* ---------- 音の高さを変えずに速度を変える (WSOLA) ---------- */
 function timeStretch(chs, speed){
   const inLen = chs[0].length;
   const outLen = Math.max(1, Math.floor(inLen / speed));
-  const N = 2048, Hs = 1024, tol = 512, D = 4, LT = 128;   // 窓 43ms・送り 21ms・探索 ±11ms
+  const N = 2048, Hs = 1024, tol = 512, D = 4, LT = 128;
   const win = new Float32Array(N); for (let n = 0; n < N; n++) win[n] = 0.5 - 0.5*Math.cos(2*Math.PI*n/N);
-  // 相関を取るためのモノラル (4 分の 1 に間引き)
   const mono = new Float32Array(inLen);
   for (let i = 0; i < inLen; i++){ let s = 0; for (const ch of chs) s += ch[i]; mono[i] = s / chs.length; }
   const mlen = Math.floor(inLen / D), md = new Float32Array(mlen);
@@ -1419,7 +2178,7 @@ function timeStretch(chs, speed){
   for (let k = 0, op = 0; op < outLen; k++, op += Hs){
     let pos = Math.round(op * speed);
     if (k > 0){
-      const nat = prev + Hs;                    // 前の窓の「自然な続き」
+      const nat = prev + Hs;
       const natD = Math.floor(nat / D), nomD = Math.floor(pos / D), tolD = tol / D;
       if (natD + LT < mlen){
         let best = -Infinity, bd = 0;
@@ -1429,7 +2188,7 @@ function timeStretch(chs, speed){
           if (s > best){ best = s; bd = d; }
         }
         let cpos = (nomD + bd) * D, best2 = -Infinity, fpos = cpos;
-        for (let d = -D; d <= D; d++){       // 1 サンプル単位で詰める
+        for (let d = -D; d <= D; d++){
           const p = cpos + d; if (p < 0 || p + 512 >= inLen || nat + 512 >= inLen) continue;
           let s = 0; for (let j = 0; j < 512; j += 2) s += mono[nat + j] * mono[p + j];
           if (s > best2){ best2 = s; fpos = p; }
@@ -1451,6 +2210,7 @@ function timeStretch(chs, speed){
 }
 
 /* ---------- MP4 にまとめる (自前の muxer) ---------- */
+// video.samples: [{data, key, dts, comp, dur}] (90kHz)。 rot: 表示のときの回転
 function muxMP4(o){
   const te = new TextEncoder();
   const cat = parts => { let n = 0; for (const p of parts) n += p.length; const r = new Uint8Array(n); let off = 0; for (const p of parts){ r.set(p, off); off += p.length; } return r; };
@@ -1464,64 +2224,67 @@ function muxMP4(o){
   const full = (type, ver, flags, ...parts) => box(type, u8(ver, (flags>>16)&255, (flags>>8)&255, flags&255), ...parts);
   const u32arr = arr => { const b = new Uint8Array(arr.length*4), dv = new DataView(b.buffer); arr.forEach((n,i) => dv.setUint32(i*4, n >>> 0)); return b; };
   const u64arr = arr => cat(arr.map(u64));
-  const matrix = u32arr([0x00010000,0,0, 0,0x00010000,0, 0,0,0x40000000]);
   const runs = arr => { const r = []; for (const x of arr){ const l = r[r.length-1]; if (l && l[1] === x) l[0]++; else r.push([1, x]); } return r; };
-
   const V = o.video, A = o.audio;
-  const vts = V.fd === 1 ? V.fn * 1000 : V.fn, vdelta = V.fd === 1 ? 1000 : V.fd;
-  const vs = V.chunks.map(c => ({data:c.data, key:c.key, pts:Math.round(c.ts * vts / 1e6)}));
-  let offs = vs.map((s, i) => s.pts - i*vdelta);
-  const needCtts = offs.some(x => x !== 0);
-  let minOff = 0; for (const x of offs) if (x < minOff) minOff = x;
-  if (needCtts) offs = offs.map(x => x - minOff);
-  const vdur = vs.length * vdelta;
+  const one = 0x00010000, neg = 0xFFFF0000;
+  const mat = rot => rot === 90 ? u32arr([0, one, 0, neg, 0, 0, V.h*65536, 0, 0x40000000])
+                : rot === 180 ? u32arr([neg, 0, 0, 0, neg, 0, V.w*65536, V.h*65536, 0x40000000])
+                : rot === 270 ? u32arr([0, neg, 0, one, 0, 0, 0, V.w*65536, 0x40000000])
+                : u32arr([one, 0, 0, 0, one, 0, 0, 0, 0x40000000]);
+  const ident = mat(0);
+
+  const vs = V.samples;
+  // 尺: 最後のサンプルの長さは、全体の長さに合うように
+  const durs = vs.map((x, i) => i + 1 < vs.length ? vs[i+1].dts - x.dts : x.dur);
+  const vdur = vs.length ? vs[vs.length-1].dts + durs[durs.length-1] : 0;
+  const ctts = vs.map(x => x.comp - x.dts);
+  const needCtts = ctts.some(x => x !== 0);
   const as = A ? A.chunks.map(c => ({data:c.data, dur:Math.max(1, Math.round((c.dur || 0) * SR / 1e6)) || 1024})) : [];
   const adur = as.reduce((s, x) => s + x.dur, 0);
+  const presDur = Math.max(1, V.total || (vdur - V.mediaTime));
 
-  // 映像と音声を時間順に並べる
   const order = []; { let i = 0, j = 0, at = 0;
     while (i < vs.length || j < as.length){
-      const tv = i < vs.length ? i*vdelta/vts : Infinity, ta = j < as.length ? at/SR : Infinity;
+      const tv = i < vs.length ? vs[i].dts / VTS : Infinity, ta = j < as.length ? at/SR : Infinity;
       if (tv <= ta){ order.push([0, i]); i++; } else { order.push([1, j]); at += as[j].dur; j++; }
     } }
   let mdatLen = 0; for (const s of vs) mdatLen += s.data.length; for (const s of as) mdatLen += s.data.length;
-  const big = mdatLen + 8 > 0xFFFFFFFF;
+  const big = mdatLen + 16 > 0xFFFFFFFF;
   const mdatHead = big ? cat([u32(1), s4('mdat'), u64(mdatLen + 16)]) : cat([u32(mdatLen + 8), s4('mdat')]);
   const rel = [new Array(vs.length), new Array(as.length)];
   { let off = 0; for (const [tr, i] of order){ const s = tr ? as[i] : vs[i]; rel[tr][i] = off; off += s.data.length; } }
 
   const ftyp = box('ftyp', s4('isom'), u32(0x200), s4('isom'), s4('iso2'), s4('avc1'), s4('mp41'));
-  const movDur = Math.round(Math.max(vdur/vts, adur/SR) * 1000);
+  const movDur = Math.round(Math.max(presDur/VTS, adur/SR) * 1000);
   const co = base => {
     const f = arr => big ? full('co64', 0, 0, u32(arr.length), u64arr(arr.map(x => x + base))) : full('stco', 0, 0, u32(arr.length), u32arr(arr.map(x => x + base)));
     return [f(rel[0]), f(rel[1])];
   };
   const build = base => {
     const [vco, aco] = co(base);
-    const avcC = box('avcC', V.desc || zeros(0));
-    const avc1 = box('avc1', zeros(6), u16(1), zeros(16), u16(V.w), u16(V.h), u32(0x00480000), u32(0x00480000), u32(0), u16(1), zeros(32), u16(0x18), u16(0xFFFF), avcC);
-    const sttsV = (() => { const r = runs(vs.map(() => vdelta)); return full('stts', 0, 0, u32(r.length), u32arr(r.flat())); })();
+    const avc1 = box('avc1', zeros(6), u16(1), zeros(16), u16(V.w), u16(V.h), u32(0x00480000), u32(0x00480000), u32(0), u16(1), zeros(32), u16(0x18), u16(0xFFFF), box('avcC', V.desc || zeros(0)));
+    const sttsV = (() => { const r = runs(durs); return full('stts', 0, 0, u32(r.length), u32arr(r.flat())); })();
     const keys = []; vs.forEach((s, i) => { if (s.key) keys.push(i + 1); });
     const stssV = full('stss', 0, 0, u32(keys.length), u32arr(keys));
-    const cttsV = needCtts ? (() => { const r = runs(offs); return full('ctts', 0, 0, u32(r.length), u32arr(r.flat())); })() : zeros(0);
+    const cttsV = needCtts ? (() => { const r = runs(ctts); return full('ctts', 0, 0, u32(r.length), u32arr(r.flat())); })() : zeros(0);
     const stsc = full('stsc', 0, 0, u32(1), u32arr([1, 1, 1]));
     const stszV = full('stsz', 0, 0, u32(0), u32(vs.length), u32arr(vs.map(s => s.data.length)));
-    const edtsV = needCtts && minOff < 0 ? box('edts', full('elst', 0, 0, u32(1), u32(Math.round(vdur/vts*1000)), u32(-minOff), u16(1), u16(0))) : zeros(0);
+    const edtsV = V.mediaTime > 0 ? box('edts', full('elst', 0, 0, u32(1), u32(Math.round(presDur/VTS*1000)), u32(V.mediaTime), u16(1), u16(0))) : zeros(0);
     const trakV = box('trak',
-      full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(Math.round(vdur/vts*1000)), zeros(8), u16(0), u16(0), u16(0), u16(0), matrix, u32(V.w * 65536), u32(V.h * 65536)),
+      full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(Math.round(presDur/VTS*1000)), zeros(8), u16(0), u16(0), u16(0), u16(0), mat(V.rot || 0), u32(V.w * 65536), u32(V.h * 65536)),
       edtsV,
       box('mdia',
-        full('mdhd', 0, 0, u32(0), u32(0), u32(vts), u32(vdur), u16(0x55c4), u16(0)),
+        full('mdhd', 0, 0, u32(0), u32(0), u32(VTS), u32(vdur), u16(0x55c4), u16(0)),
         full('hdlr', 0, 0, u32(0), s4('vide'), zeros(12), te.encode('VideoHandler\0')),
         box('minf',
           full('vmhd', 0, 1, zeros(8)),
           box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))),
           box('stbl', full('stsd', 0, 0, u32(1), avc1), sttsV, stssV, cttsV, stsc, stszV, vco))));
-    if (!A || !as.length) return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movDur), u32(0x00010000), u16(0x0100), zeros(10), matrix, zeros(24), u32(2)), trakV);
-
+    const mvhd = n => full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movDur), u32(0x00010000), u16(0x0100), zeros(10), ident, zeros(24), u32(n));
+    if (!A || !as.length) return box('moov', mvhd(2), trakV);
     let entry;
     if (A.codec.startsWith('mp4a')){
-      const asc = A.desc && A.desc.length ? A.desc : u8(0x11, 0x90);   // AAC-LC 48kHz 2ch
+      const asc = A.desc && A.desc.length ? A.desc : u8(0x11, 0x90);
       const desc = (tag, ...parts) => { const b = cat(parts.flat(Infinity)); return cat([u8(tag, 0x80, 0x80, 0x80, b.length), b]); };
       const esd = desc(3, u16(2), u8(0),
         desc(4, u8(0x40, 0x15), u8(0, 0, 0), u32(A.bitrate || 192000), u32(A.bitrate || 192000), desc(5, asc)),
@@ -1536,7 +2299,7 @@ function muxMP4(o){
     const sttsA = (() => { const r = runs(as.map(s => s.dur)); return full('stts', 0, 0, u32(r.length), u32arr(r.flat())); })();
     const stszA = full('stsz', 0, 0, u32(0), u32(as.length), u32arr(as.map(s => s.data.length)));
     const trakA = box('trak',
-      full('tkhd', 0, 3, u32(0), u32(0), u32(2), u32(0), u32(Math.round(adur/SR*1000)), zeros(8), u16(0), u16(1), u16(0x0100), u16(0), matrix, u32(0), u32(0)),
+      full('tkhd', 0, 3, u32(0), u32(0), u32(2), u32(0), u32(Math.round(adur/SR*1000)), zeros(8), u16(0), u16(1), u16(0x0100), u16(0), ident, u32(0), u32(0)),
       box('mdia',
         full('mdhd', 0, 0, u32(0), u32(0), u32(SR), u32(adur), u16(0x55c4), u16(0)),
         full('hdlr', 0, 0, u32(0), s4('soun'), zeros(12), te.encode('SoundHandler\0')),
@@ -1544,7 +2307,7 @@ function muxMP4(o){
           full('smhd', 0, 0, u16(0), u16(0)),
           box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))),
           box('stbl', full('stsd', 0, 0, u32(1), entry), sttsA, stsc, stszA, aco))));
-    return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movDur), u32(0x00010000), u16(0x0100), zeros(10), matrix, zeros(24), u32(3)), trakV, trakA);
+    return box('moov', mvhd(3), trakV, trakA);
   };
   const moovLen = build(0).length;
   const moov = build(ftyp.length + moovLen + mdatHead.length);
