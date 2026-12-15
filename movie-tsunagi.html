@@ -129,7 +129,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.6</small></h1>
+  <h1>ムービーつなぎ<small>v0.7</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -708,6 +708,7 @@ async function importFiles(files){
   if (na) msg.push(`音声 ${na} 本を再生位置に置きました（映像の元の音声を消すときは「映像の音声を全部オフ」）`);
   toast(msg.join('。'), 5000);
   for (const m of added) queueDecode(m);
+  for (const m of added) PX.enqueue(m);
 }
 
 /* ---------- 音声のデコードと波形 ---------- */
@@ -909,7 +910,8 @@ function renderBin(){
     const d = document.createElement('div'); d.className = 'm'; d.draggable = true;
     const ml = m.noAudio ? '' : m.hops ? `・${fmtL(loudOfHops(m.hops))}` : '';
     const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
-    const sub = m.kind === 'video' ? `${m.w}×${m.h}${fpsTxt}・${secStr(m.duration)}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`;
+    const pxTxt = m.kind === 'video' && m.px && !m.px.done ? `<br><span style="color:var(--warn)">スクラブ準備 ${Math.round(m.px.pct*100)}%</span>` : (m.kind === 'video' && !m.px ? '<br><span style="color:var(--dim)">スクラブ準備 待ち</span>' : '');
+    const sub = (m.kind === 'video' ? `${m.w}×${m.h}${fpsTxt}・${secStr(m.duration)}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + pxTxt;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
       <div class="info"><div class="nm" title="${esc(m.name)}">${esc(m.name)}</div><div class="sub">${sub}</div></div>
       <button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':'再生位置に置く'}">＋</button>`;
@@ -1280,7 +1282,8 @@ tlinner.addEventListener('pointerdown', e => {
 
 /* ---------- スクラブ: 再生位置をドラッグして、映像と音を追いかけながら探す ----------
    音はテープを手で回したのと同じ：動かす速さで再生速度が変わり、速いと高く、遅いと低く、止めると止まる */
-const scrub = {node:null, out:null, on:false, target:0, h:0, v:0, amp:0, segs:[]};
+const scrub = {node:null, out:null, on:false, target:0, h:0, v:0, amp:0, segs:[], lastMove:0};
+function scrubMoving(){ return document.body.classList.contains('scrubbing') && performance.now() - scrub.lastMove < 140; }
 function makeScrubCopy(buf){            // 長い素材用：スクラブの音だけに使う軽いコピー（モノラル 24kHz）
   const sr = buf.sampleRate, k = Math.max(1, Math.round(sr / 24000)), n = Math.floor(buf.length / k);
   const chs = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) chs.push(buf.getChannelData(c));
@@ -1359,7 +1362,7 @@ function startScrub(e){
     if (d){ tlwrap.scrollLeft += d; drawRuler(); seekTo(tAtX(cx0)); scrub.target = S.t; }
   };
   edgeTimer = setInterval(edge, 30);
-  drag(e, ev => { cx0 = ev.clientX; seekTo(tAtX(cx0)); scrub.target = S.t; }, () => {
+  drag(e, ev => { cx0 = ev.clientX; seekTo(tAtX(cx0)); scrub.target = S.t; scrub.lastMove = performance.now(); }, () => {
     clearInterval(edgeTimer);
     document.body.classList.remove('scrubbing');
     scrub.on = false;
@@ -1572,7 +1575,7 @@ function syncMedia(){
       else if (Math.abs(v.currentTime - src) > 0.2 && !v.seeking) v.currentTime = src;
     } else {
       if (!v.paused) v.pause();
-      if (Math.abs(v.currentTime - src) > 0.004 && !v.seeking) v.currentTime = src + 0.001;
+      if (Math.abs(v.currentTime - src) > 0.004 && !v.seeking && !scrubMoving()) v.currentTime = src + 0.001;
     }
     const i = L.indexOf(cur), nx = L[i+1];
     if (S.playing && nx && cur.end - S.t < 1.5){
@@ -1600,22 +1603,27 @@ function resizeCanvas(){
   const cw = Math.round(w*k), ch = Math.round(h*k);
   if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
 }
+let pxShown = null;   // いまプレビューに出している小さいコマ
 function drawPreview(){
   if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
   const cur = clipAt(S.t);
-  if (!cur){ cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); return; }
+  if (!cur){ cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); pxShown = null; return; }
   const c = cur.c, m = media(c.mediaId), o = clipEls.get(c.id), v = o && o.v;
   const ready = v && v.readyState >= 2;
   // 再生中は video 要素をそのまま。まだ出せないときは直前のコマを残す（黒くしない）
   if (S.playing){ if (ready) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); return; }
   const src = c.in + (S.t - cur.start) * c.speed;
   const settled = ready && !v.seeking && Math.abs(v.currentTime - src) < 0.6 / (m.fps || 30);
-  if (settled){ compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); if (document.body.classList.contains('scrubbing')) FC.request(m, src, c); return; }
-  // 頭出しが追いつくまでは、ためておいたコマで見せる
-  const fr = FC.get(m, src);
-  if (fr) compose(cx, cv.width, cv.height, fr.bmp, fr.bmp.width, fr.bmp.height, fr.rot, c);
-  else if (ready && !v.seeking) compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c);
-  FC.request(m, src, c);
+  if (settled && !scrubMoving()){ compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); pxShown = null; window.__drawnT = v.currentTime; return; }
+  // 動かしている間・頭出しが追いつくまでは、小さいコマで見せる
+  if (!m.px) PX.enqueue(m, true);
+  const idx = PX.find(m, src);
+  if (idx >= 0){
+    const bmp = PX.bitmap(m, idx);
+    for (const d of [1, -1, 2, -2, 3, -3]) if (idx + d >= 0 && idx + d < m.px.t.length) PX.bitmap(m, idx + d);   // 両隣も先に解く
+    if (bmp){ compose(cx, cv.width, cv.height, bmp, bmp.width, bmp.height, m.px.rot, c); pxShown = m.id + ':' + idx; window.__drawnT = m.px.t[idx]; return; }
+  }
+  if (ready && !v.seeking && pxShown === null){ compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); window.__drawnT = v.currentTime; }
 }
 function tick(){
   if (S.playing){
@@ -1782,84 +1790,74 @@ async function* playFrames(m, a, b, rate){
     for (const x of q) x.close();
   }
 }
-/* ---------- スクラブ用のコマのため置き ----------
-   再生ヘッドのまわりを直接読んで解読し、プレビュー用の小さい画像にしてためておく。
-   ためた範囲の中なら、ドラッグした分だけすぐコマが出る。範囲の外は読み足す */
-const FC = {
-  map: new Map(), count: 0, MAX: 240, LONG: 640, job: null, stamp: 0,
-  ranges(m){ let r = this.map.get(m.id); if (!r){ r = []; this.map.set(m.id, r); } return r; },
-  covers(r, s){ const f = r.frames; return f.length && s >= r.a - 1e-3 && s < (r.done ? r.b : f[f.length-1].t + 1.5 / (r.fps || 30)); },
-  get(m, s){
-    for (const r of this.map.get(m.id) || []){
-      if (!this.covers(r, s)) continue;
-      const f = r.frames; let lo = 0, hi = f.length - 1;
-      while (lo < hi){ const mid = (lo + hi + 1) >> 1; if (f[mid].t <= s + 1e-4) lo = mid; else hi = mid - 1; }
-      r.used = ++this.stamp;
-      return f[lo];
+/* ---------- スクラブ用の「小さいコマ」（プロキシ） ----------
+   素材を読み込んだら、裏で一度だけ頭から順に全コマを解読して、小さい JPEG にして持っておく。
+   ドラッグ中はこれだけで見せるので、どこへ動かしても解読を待たない。手を止めたら元の画質に戻す */
+const PX = {
+  LONG: 480, MAXF: 6000, queue: [], running: null, lru: new Map(), LRU_MAX: 120, pending: new Set(),
+  enqueue(m, front){
+    if (m.kind !== 'video' || m.px) return;
+    const i = this.queue.indexOf(m);
+    if (i >= 0){ if (front && i > 0){ this.queue.splice(i, 1); this.queue.unshift(m); } return; }
+    if (front) this.queue.unshift(m); else this.queue.push(m);
+    this.run();
+  },
+  async run(){
+    if (this.running) return;
+    while (this.queue.length){
+      const m = this.queue.shift(); this.running = m;
+      try { await this.build(m); } catch(e){ console.warn('スクラブ準備', m.name, e); if (m.px) m.px.done = true; }
+    }
+    this.running = null; renderBin();
+  },
+  async build(m){
+    const px = {t: [], img: [], rot: 0, done: false, pct: 0}; m.px = px;
+    const dm = await demux(m);
+    const useDec = dm && dm.editOK && dm.n > 0 && await decoderOK(dm);
+    const it = useDec ? decodeFrames(m, dm, 0, dm.endPres + 1) : playFrames(m, 0, m.duration, 2);
+    const total = Math.max(1, Math.round(m.duration * (m.fps || 30)));
+    const step = Math.max(1, Math.ceil(total / this.MAXF));
+    const k = Math.min(1, this.LONG / Math.max(m.w, m.h, 1));
+    const oc = new OffscreenCanvas(2, 2), og = oc.getContext('2d');
+    let i = 0, shown = 0;
+    try {
+      for await (const fr of it){
+        while (exporting) await new Promise(r => setTimeout(r, 300));     // 書き出し中は休む
+        if (i++ % step === 0){
+          const w = Math.max(2, Math.round(fr.sw * k)), h = Math.max(2, Math.round(fr.sh * k));
+          if (oc.width !== w || oc.height !== h){ oc.width = w; oc.height = h; }
+          og.drawImage(fr.src, 0, 0, w, h);
+          const blob = await oc.convertToBlob({type: 'image/jpeg', quality: 0.72});
+          // 解読は表示の順に出てくるが、念のため時刻順に差し込む
+          let j = px.t.length; while (j > 0 && px.t[j-1] > fr.t) j--;
+          px.t.splice(j, 0, fr.t); px.img.splice(j, 0, blob); px.rot = fr.srcRot;
+        }
+        px.pct = clamp(fr.t / Math.max(0.01, m.duration), 0, 0.99);
+        fr.close();
+        if (performance.now() - shown > 700){ shown = performance.now(); renderBin(); }
+        if (S.playing) await new Promise(r => setTimeout(r, 4));              // 再生中は控えめに
+      }
+    } finally { try { await it.return(); } catch(e){} }
+    px.done = true; px.pct = 1; renderBin();
+  },
+  find(m, s){
+    const t = m.px && m.px.t; if (!t || !t.length) return -1;
+    let lo = 0, hi = t.length - 1;
+    if (s < t[0]) return 0;
+    while (lo < hi){ const mid = (lo + hi + 1) >> 1; if (t[mid] <= s + 1e-4) lo = mid; else hi = mid - 1; }
+    return lo;
+  },
+  bitmap(m, idx){                                   // 解いた画像（なければ解きはじめて null）
+    const key = m.id + ':' + idx, b = this.lru.get(key);
+    if (b){ this.lru.delete(key); this.lru.set(key, b); return b; }
+    if (!this.pending.has(key) && m.px && m.px.img[idx]){
+      this.pending.add(key);
+      createImageBitmap(m.px.img[idx]).then(bmp => {
+        this.pending.delete(key); this.lru.set(key, bmp);
+        while (this.lru.size > this.LRU_MAX){ const [k0, b0] = this.lru.entries().next().value; this.lru.delete(k0); b0.close(); }
+      }, () => this.pending.delete(key));
     }
     return null;
-  },
-  request(m, s, c){
-    if (m.noFC) return;
-    const rs = this.ranges(m), hit = rs.find(r => this.covers(r, s));
-    if (hit){
-      // 動かしている向きに、隣の区間も先に読んでおく
-      if (!this.job && document.body.classList.contains('scrubbing')){
-        const dir = scrub.v < -0.05 ? -1 : 1, s2 = dir > 0 ? hit.b + 0.02 : hit.a - 0.02;
-        if (hit.done && s2 >= c.in && s2 < c.out && !rs.some(r => this.covers(r, s2))) this.start(m, s2);
-      }
-      return;
-    }
-    if (this.job){
-      if (this.job.m === m && s >= this.job.a - 1e-3 && s < this.job.b) return;   // いま読んでいる区間
-      this.job.cancel = true;
-    }
-    this.start(m, s);
-  },
-  async start(m, s){
-    if (this.job && !this.job.cancel) return;
-    const job = {m, a: s, b: s, cancel: false};
-    this.job = job;
-    try {
-      const dm = await demux(m);
-      if (!dm || !dm.editOK || !dm.n || !dm.keysByPres.length || !(await decoderOK(dm))){ m.noFC = true; return; }
-      const P = dm.pres; let k = dm.keysByPres[0], next = null;
-      for (const i of dm.keysByPres){ if (P[i] <= s + 1e-4) k = i; else { next = i; break; } }
-      const a = P[k], b = Math.min(next != null ? P[next] : dm.endPres, Math.max(s, a) + 2.5);
-      job.a = a; job.b = b;
-      const r = {a, b, frames: [], done: false, fps: dm.fps, used: ++this.stamp};
-      this.ranges(m).push(r);
-      const kk = this.LONG / Math.max(m.w, m.h, 1);
-      const it = decodeFrames(m, dm, a, b);
-      try {
-        for await (const fr of it){
-          if (job.cancel){ fr.close(); break; }
-          if (fr.t >= a - 1e-3 && fr.t < b){
-            const w = Math.max(2, Math.round(fr.sw * kk)), h = Math.max(2, Math.round(fr.sh * kk));
-            try {
-              const bmp = await createImageBitmap(fr.src, {resizeWidth: w, resizeHeight: h, resizeQuality: 'medium'});
-              const f = r.frames; let i = f.length; while (i > 0 && f[i-1].t > fr.t) i--;
-              f.splice(i, 0, {t: fr.t, bmp, rot: dm.rot}); this.count++;
-            } catch(e){}
-          }
-          fr.close();
-          if (fr.t >= b) break;
-        }
-      } finally { try { await it.return(); } catch(e){} }
-      if (job.cancel){ if (r.frames.length){ r.b = r.frames[r.frames.length-1].t + 1 / (dm.fps || 30); r.done = true; } else this.drop(m, r); }
-      else r.done = true;
-      this.trim();
-    } catch(e){ console.warn('コマのため置き', e); m.fcFail = (m.fcFail || 0) + 1; if (m.fcFail >= 2) m.noFC = true; }
-    finally { if (this.job === job) this.job = null; }
-  },
-  drop(m, r){ const rs = this.map.get(m.id); const i = rs.indexOf(r); if (i >= 0) rs.splice(i, 1); for (const f of r.frames){ f.bmp.close(); this.count--; } },
-  trim(){
-    while (this.count > this.MAX){
-      let old = null, om = null;
-      for (const [id, rs] of this.map) for (const r of rs) if (r.done && (!old || r.used < old.used)){ old = r; om = id; }
-      if (!old) break;
-      this.drop({id: om}, old);
-    }
   },
 };
 async function openFrames(m, a, b, speed){
