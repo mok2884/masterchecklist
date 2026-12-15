@@ -52,6 +52,10 @@ body.dragging #drop{border-color:var(--acc);color:var(--text)}
 #cv{max-width:100%;max-height:100%;background:#000;box-shadow:0 0 0 1px #2a2f37}
 #cv.crop{cursor:crosshair;box-shadow:0 0 0 2px #ffc400}
 #emptyMsg{position:absolute;color:var(--dim);text-align:center;line-height:1.9;pointer-events:none}
+#prepMsg{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.72);border:1px solid #4a515d;color:#dfe3e8;padding:6px 10px;border-radius:6px;font-size:12px;display:none;min-width:230px;max-width:46%;pointer-events:none}
+#prepMsg .bar{height:4px;background:#2b3038;border-radius:2px;margin-top:5px;overflow:hidden}
+#prepMsg .bar div{height:100%;width:0;background:var(--warn)}
+#prepMsg.here{border-color:var(--warn)}
 #cropMsg{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #ffc400;color:#ffe08a;padding:4px 12px;border-radius:5px;font-size:12px;display:none}
 #transport{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
 #transport .tc{font:15px ui-monospace,Consolas,monospace;margin-left:8px;letter-spacing:.03em}
@@ -129,7 +133,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.7</small></h1>
+  <h1>ムービーつなぎ<small>v0.8</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -183,6 +187,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
   <section id="viewer">
     <div id="stage"><canvas id="cv" width="960" height="540"></canvas>
       <div id="emptyMsg">映像ファイルを読み込むと、読み込んだ順につながります。<br>音声ファイルは再生位置に置かれます。</div>
+      <div id="prepMsg"><div class="t"></div><div class="bar"><div></div></div></div>
       <div id="cropMsg">切り抜き：残したい範囲をドラッグ。終わったら右の「決定」</div>
     </div>
     <div id="transport">
@@ -236,7 +241,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
   <h3 id="mTitle">書き出し中</h3>
   <div class="stage" id="mStage"></div>
   <div id="prog"><div></div></div>
-  <video id="mVideo" controls loop playsinline></video>
+  <video id="mVideo" controls playsinline></video>
   <div class="note" id="mNote"></div>
   <div class="btns"><button id="mCancel">中止</button><button id="mClose" class="pri" style="display:none">閉じる</button></div>
 </div></div>
@@ -1603,7 +1608,7 @@ function resizeCanvas(){
   const cw = Math.round(w*k), ch = Math.round(h*k);
   if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
 }
-let pxShown = null;   // いまプレビューに出している小さいコマ
+let pxShown = null, pxApprox = false;   // いまプレビューに出している小さいコマ / それが近似か
 function drawPreview(){
   if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
   const cur = clipAt(S.t);
@@ -1618,12 +1623,26 @@ function drawPreview(){
   // 動かしている間・頭出しが追いつくまでは、小さいコマで見せる
   if (!m.px) PX.enqueue(m, true);
   const idx = PX.find(m, src);
+  pxApprox = !m.px || (!m.px.done && (idx < 0 || src > m.px.t[m.px.t.length - 1] + 1.5 / (m.fps || 30)));
   if (idx >= 0){
     const bmp = PX.bitmap(m, idx);
     for (const d of [1, -1, 2, -2, 3, -3]) if (idx + d >= 0 && idx + d < m.px.t.length) PX.bitmap(m, idx + d);   // 両隣も先に解く
     if (bmp){ compose(cx, cv.width, cv.height, bmp, bmp.width, bmp.height, m.px.rot, c); pxShown = m.id + ':' + idx; window.__drawnT = m.px.t[idx]; return; }
   }
   if (ready && !v.seeking && pxShown === null){ compose(cx, cv.width, cv.height, v, v.videoWidth, v.videoHeight, 0, c); window.__drawnT = v.currentTime; }
+}
+let prepShown = 0;
+function showPrep(){
+  const now = performance.now(); if (now - prepShown < 200) return; prepShown = now;
+  const el = $('#prepMsg'), st = PX.status();
+  if (!st){ el.style.display = 'none'; return; }
+  const names = st.doing.map(m => `${m.name}（${Math.round(m.px.pct*100)}%）`).join('、') || '順番待ち';
+  const left = st.left != null ? `・あと約 ${st.left < 60 ? Math.ceil(st.left) + ' 秒' : Math.ceil(st.left/60) + ' 分'}` : '';
+  el.querySelector('.t').innerHTML = (pxApprox && document.body.classList.contains('scrubbing') ? '<b style="color:var(--warn)">この位置はまだ準備中です</b><br>' : '') +
+    `スクラブの準備中（${st.done}/${st.total} 本できた${left}）<br><span style="color:var(--dim)">いま：${esc(names)}</span><br><span style="color:var(--dim)">終わると、どこへ動かしてもすぐ出ます</span>`;
+  el.querySelector('.bar div').style.width = (st.pct*100).toFixed(1) + '%';
+  el.classList.toggle('here', pxApprox);
+  el.style.display = 'block';
 }
 function tick(){
   if (S.playing){
@@ -1633,7 +1652,7 @@ function tick(){
     const x = S.t * S.pps - tlwrap.scrollLeft;
     if (x > tlwrap.clientWidth - 40 || x < 0) tlwrap.scrollLeft = S.t * S.pps - 60;
   }
-  if (!exporting){ try { syncMedia(); drawPreview(); } catch(e){ if (!tick.warned){ console.error('プレビュー', e); tick.warned = true; } } }
+  if (!exporting){ try { syncMedia(); drawPreview(); showPrep(); } catch(e){ if (!tick.warned){ console.error('プレビュー', e); tick.warned = true; } } }
   updatePlayhead();
   requestAnimationFrame(tick);
 }
@@ -1802,43 +1821,71 @@ const PX = {
     if (front) this.queue.unshift(m); else this.queue.push(m);
     this.run();
   },
+  workers: 0, WORKERS: 2, rate: 0,
   async run(){
-    if (this.running) return;
-    while (this.queue.length){
-      const m = this.queue.shift(); this.running = m;
-      try { await this.build(m); } catch(e){ console.warn('スクラブ準備', m.name, e); if (m.px) m.px.done = true; }
+    while (this.workers < this.WORKERS && this.queue.length){
+      this.workers++;
+      (async () => {
+        while (this.queue.length){
+          const m = this.queue.shift();
+          try { await this.build(m); } catch(e){ console.warn('スクラブ準備', m.name, e); if (m.px) m.px.done = true; }
+        }
+        this.workers--; renderBin();
+      })();
     }
-    this.running = null; renderBin();
   },
   async build(m){
-    const px = {t: [], img: [], rot: 0, done: false, pct: 0}; m.px = px;
+    const px = {t: [], img: [], rot: 0, done: false, pct: 0, t0: performance.now()}; m.px = px;
     const dm = await demux(m);
     const useDec = dm && dm.editOK && dm.n > 0 && await decoderOK(dm);
     const it = useDec ? decodeFrames(m, dm, 0, dm.endPres + 1) : playFrames(m, 0, m.duration, 2);
     const total = Math.max(1, Math.round(m.duration * (m.fps || 30)));
     const step = Math.max(1, Math.ceil(total / this.MAXF));
     const k = Math.min(1, this.LONG / Math.max(m.w, m.h, 1));
-    const oc = new OffscreenCanvas(2, 2), og = oc.getContext('2d');
+    const pool = [], inflight = [];
+    // 縮小した画を JPEG にする作業は、何コマか並行して進める（1 コマずつ待たない）
+    const flushOne = async () => {
+      const job = inflight.shift();
+      const blob = await job.p; pool.push(job.oc);
+      let j = px.t.length; while (j > 0 && px.t[j-1] > job.t) j--;
+      px.t.splice(j, 0, job.t); px.img.splice(j, 0, blob);
+    };
     let i = 0, shown = 0;
     try {
       for await (const fr of it){
-        while (exporting) await new Promise(r => setTimeout(r, 300));     // 書き出し中は休む
+        while (exporting) await new Promise(r => setTimeout(r, 300));
         if (i++ % step === 0){
           const w = Math.max(2, Math.round(fr.sw * k)), h = Math.max(2, Math.round(fr.sh * k));
-          if (oc.width !== w || oc.height !== h){ oc.width = w; oc.height = h; }
-          og.drawImage(fr.src, 0, 0, w, h);
-          const blob = await oc.convertToBlob({type: 'image/jpeg', quality: 0.72});
-          // 解読は表示の順に出てくるが、念のため時刻順に差し込む
-          let j = px.t.length; while (j > 0 && px.t[j-1] > fr.t) j--;
-          px.t.splice(j, 0, fr.t); px.img.splice(j, 0, blob); px.rot = fr.srcRot;
+          let oc = pool.pop(); if (!oc || oc.width !== w || oc.height !== h) oc = new OffscreenCanvas(w, h);
+          oc.getContext('2d').drawImage(fr.src, 0, 0, w, h);
+          inflight.push({t: fr.t, oc, p: oc.convertToBlob({type: 'image/jpeg', quality: 0.72})});
+          px.rot = fr.srcRot;
         }
         px.pct = clamp(fr.t / Math.max(0.01, m.duration), 0, 0.99);
         fr.close();
+        while (inflight.length >= 6) await flushOne();
         if (performance.now() - shown > 700){ shown = performance.now(); renderBin(); }
-        if (S.playing) await new Promise(r => setTimeout(r, 4));              // 再生中は控えめに
+        if (S.playing) await new Promise(r => setTimeout(r, 4));
       }
+      while (inflight.length) await flushOne();
     } finally { try { await it.return(); } catch(e){} }
-    px.done = true; px.pct = 1; renderBin();
+    px.done = true; px.pct = 1; px.secs = (performance.now() - px.t0) / 1000; renderBin();
+  },
+  // いま何を待っているか（プレビューの右上に出す）
+  status(){
+    const vids = S.media.filter(m => m.kind === 'video' && S.clips.some(c => c.mediaId === m.id));
+    const todo = vids.filter(m => !m.px || !m.px.done);
+    if (!todo.length) return null;
+    const doing = todo.filter(m => m.px && !m.px.done);
+    const done = vids.length - todo.length;
+    // 残り時間：準備済みの割合と、かかった時間から
+    let left = null;
+    const el = doing.map(m => (performance.now() - m.px.t0) / 1000).reduce((a,b) => Math.max(a,b), 0);
+    const totDur = todo.reduce((a, m) => a + m.duration * (1 - (m.px ? m.px.pct : 0)), 0);
+    const speed = doing.reduce((a, m) => a + (m.px.pct * m.duration) / Math.max(0.5, (performance.now() - m.px.t0)/1000), 0);
+    if (speed > 0.05 && el > 1.5) left = totDur / speed;
+    const pct = vids.reduce((a, m) => a + m.duration * (m.px ? m.px.pct : 0), 0) / Math.max(0.01, vids.reduce((a, m) => a + m.duration, 0));
+    return {doing, done, total: vids.length, pct, left};
   },
   find(m, s){
     const t = m.px && m.px.t; if (!t || !t.length) return -1;
