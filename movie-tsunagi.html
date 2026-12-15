@@ -52,13 +52,16 @@ body.dragging #drop{border-color:var(--acc);color:var(--text)}
 #cv{max-width:100%;max-height:100%;background:#000;box-shadow:0 0 0 1px #2a2f37}
 #cv.crop{cursor:crosshair;box-shadow:0 0 0 2px #ffc400}
 #emptyMsg{position:absolute;color:var(--dim);text-align:center;line-height:1.9;pointer-events:none}
-#prepMsg{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.72);border:1px solid #4a515d;color:#dfe3e8;padding:6px 10px;border-radius:6px;font-size:12px;display:none;min-width:230px;max-width:46%;pointer-events:none}
-#prepMsg .bar{height:4px;background:#2b3038;border-radius:2px;margin-top:5px;overflow:hidden}
-#prepMsg .bar div{height:100%;width:0;background:var(--warn)}
-#prepMsg.here{border-color:var(--warn)}
+#prepMsg{display:none;align-items:center;gap:8px;color:var(--dim);font-size:12px;margin-right:14px;white-space:nowrap;min-width:0;flex:0 1 auto}
+#prepMsg .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#prepMsg .bar{display:inline-block;width:90px;height:4px;background:#2b3038;border-radius:2px;overflow:hidden;flex:none}
+#prepMsg .bar span{display:block;height:100%;width:0;background:var(--warn)}
+#prepMsg.here .t b{color:var(--warn);font-weight:600}
 #cropMsg{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #ffc400;color:#ffe08a;padding:4px 12px;border-radius:5px;font-size:12px;display:none}
 #transport{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
-#transport .tc{font:15px ui-monospace,Consolas,monospace;margin-left:8px;letter-spacing:.03em}
+#transport .tc{font:15px ui-monospace,Consolas,monospace;margin-left:8px;letter-spacing:.03em;white-space:nowrap;flex:none}
+#transport .info{white-space:nowrap;flex:none}
+#transport .sp{min-width:8px}
 #transport .tc span{color:var(--dim)}
 #transport .sp{flex:1}
 #transport .info{color:var(--dim);font-size:12px}
@@ -117,7 +120,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 #insMark{position:absolute;width:3px;background:#fff;z-index:6;display:none;pointer-events:none}
 #snapLine{position:absolute;top:0;bottom:0;width:1px;background:#ffe066;z-index:6;display:none;pointer-events:none}
 
-#toast{position:fixed;left:50%;top:100px;transform:translateX(-50%);background:#2d333d;border:1px solid #48505e;padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:80vw}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2d333d;border:1px solid #48505e;padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:80vw}
 #toast.show{opacity:1}
 
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40}
@@ -133,7 +136,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.8</small></h1>
+  <h1>ムービーつなぎ<small>v0.9</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -187,7 +190,6 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
   <section id="viewer">
     <div id="stage"><canvas id="cv" width="960" height="540"></canvas>
       <div id="emptyMsg">映像ファイルを読み込むと、読み込んだ順につながります。<br>音声ファイルは再生位置に置かれます。</div>
-      <div id="prepMsg"><div class="t"></div><div class="bar"><div></div></div></div>
       <div id="cropMsg">切り抜き：残したい範囲をドラッグ。終わったら右の「決定」</div>
     </div>
     <div id="transport">
@@ -198,6 +200,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
       <button id="bEnd" title="最後へ (End)">⏭</button>
       <div class="tc" id="tc">00:00:00:00 <span>/ 00:00:00:00</span></div>
       <div class="sp"></div>
+      <div id="prepMsg" title="コマの準備：終わると、クリックで飛んでもドラッグしても、すぐ絵が出ます"><span class="t"></span><span class="bar"><span></span></span></div>
       <div class="info" id="outInfo"></div>
     </div>
   </section>
@@ -1636,13 +1639,13 @@ function showPrep(){
   const now = performance.now(); if (now - prepShown < 200) return; prepShown = now;
   const el = $('#prepMsg'), st = PX.status();
   if (!st){ el.style.display = 'none'; return; }
-  const names = st.doing.map(m => `${m.name}（${Math.round(m.px.pct*100)}%）`).join('、') || '順番待ち';
-  const left = st.left != null ? `・あと約 ${st.left < 60 ? Math.ceil(st.left) + ' 秒' : Math.ceil(st.left/60) + ' 分'}` : '';
-  el.querySelector('.t').innerHTML = (pxApprox && document.body.classList.contains('scrubbing') ? '<b style="color:var(--warn)">この位置はまだ準備中です</b><br>' : '') +
-    `スクラブの準備中（${st.done}/${st.total} 本できた${left}）<br><span style="color:var(--dim)">いま：${esc(names)}</span><br><span style="color:var(--dim)">終わると、どこへ動かしてもすぐ出ます</span>`;
-  el.querySelector('.bar div').style.width = (st.pct*100).toFixed(1) + '%';
-  el.classList.toggle('here', pxApprox);
-  el.style.display = 'block';
+  const doing = st.doing.map(m => `${m.name.length > 18 ? m.name.slice(0, 17) + '…' : m.name} ${Math.round(m.px.pct*100)}%`).join('、') || '順番待ち';
+  const left = st.left != null ? `・あと約${st.left < 60 ? Math.ceil(st.left) + '秒' : Math.ceil(st.left/60) + '分'}` : '';
+  const here = pxApprox && !S.playing ? '<b>この位置は準備中</b>・' : '';
+  el.querySelector('.t').innerHTML = `${here}コマ準備 ${st.done}/${st.total}本${left}（${esc(doing)}）`;
+  el.querySelector('.bar span').style.width = (st.pct*100).toFixed(1) + '%';
+  el.classList.toggle('here', !!here);
+  el.style.display = 'flex';
 }
 function tick(){
   if (S.playing){
