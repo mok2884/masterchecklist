@@ -129,7 +129,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.5</small></h1>
+  <h1>ムービーつなぎ<small>v0.6</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
@@ -536,8 +536,10 @@ async function parseMP4(file){
     const get = t => child(u8, stbl, t);
     const stts = get('stts'), ctts = get('ctts'), stss = get('stss'), stsz = get('stsz'), stsc = get('stsc');
     let stco = get('stco'), is64 = false; if (!stco){ stco = get('co64'); is64 = true; }
-    const n = dv.getUint32(stsz.s + 8), fixed = dv.getUint32(stsz.s + 4);
-    const size = new Uint32Array(n), offs = new Float64Array(n), dts = new Float64Array(n), cts = new Float64Array(n), dur = new Float64Array(n), key = new Uint8Array(n);
+    let n = stsz ? dv.getUint32(stsz.s + 8) : 0, size, offs, dts, cts, dur, key;
+    if (n > 0){
+    const fixed = dv.getUint32(stsz.s + 4);
+    size = new Uint32Array(n); offs = new Float64Array(n); dts = new Float64Array(n); cts = new Float64Array(n); dur = new Float64Array(n); key = new Uint8Array(n);
     for (let i = 0; i < n; i++) size[i] = fixed || dv.getUint32(stsz.s + 12 + i*4);
     { let p = stts.s + 8, i = 0, t = 0; const ne = dv.getUint32(stts.s + 4);
       for (let e = 0; e < ne; e++){ const cnt = dv.getUint32(p), d = dv.getUint32(p+4); p += 8;
@@ -559,17 +561,82 @@ async function parseMP4(file){
         for (let ch = fc; ch < lc && si < n; ch++){ let o = cofs[ch]; for (let j = 0; j < spc && si < n; j++){ offs[si] = o; o += size[si]; si++; } }
       }
     }
+    } else {
+      // 分割型（フラグメント形式）の MP4：一覧が moof ごとに分かれている（生成 AI や配信向けの書き出しに多い）
+      const tid = dv.getUint32(tkhd.s + (tv === 1 ? 20 : 12));
+      let trex = {dur:0, size:0, flags:0};
+      const mvex = child(u8, root, 'mvex');
+      if (mvex) for (const x of boxes(u8, mvex.s, mvex.e)) if (x.type === 'trex' && dv.getUint32(x.s + 4) === tid) trex = {dur: dv.getUint32(x.s + 12), size: dv.getUint32(x.s + 16), flags: dv.getUint32(x.s + 20)};
+      const fr = await readFragments(file, tid, trex);
+      if (!fr || !fr.n) return null;
+      ({n, size, offs, dts, cts, dur, key} = fr);
+    }
     const pres = new Float64Array(n);
     let minPres = Infinity, maxPres = -Infinity;
     for (let i = 0; i < n; i++){ pres[i] = (cts[i] - shift) / ts + empty; if (pres[i] < minPres) minPres = pres[i]; if (pres[i] > maxPres) maxPres = pres[i]; }
     const keysByPres = []; for (let i = 0; i < n; i++) if (key[i]) keysByPres.push(i);
     keysByPres.sort((a,b) => pres[a] - pres[b]);
+    if (!keysByPres.length || !isFinite(ts) || ts <= 0) return null;
     const fps = n > 1 ? (n - 1) / Math.max(1e-6, maxPres - minPres) : 30;
     const endPres = maxPres + (n ? dur[n-1] / ts : 0);
     return {n, ts, size, offs, dts, cts, dur, key, pres, keysByPres, rot, codedW, codedH, codec, desc, lenSize, vcfg, editOK, fps, endPres,
             dtsSec: i => (dts[i] - shift) / ts + empty};
   }
   return null;
+}
+async function readFragments(file, tid, trex){
+  const A = {size:[], offs:[], dts:[], cto:[], dur:[], key:[]};
+  let off = 0, nextDts = 0;
+  while (off + 8 <= file.size){
+    const h = await readBytes(file, off, 16), hv = new DataView(h.buffer);
+    let bs = hv.getUint32(0); const type = String.fromCharCode(h[4],h[5],h[6],h[7]); let hl = 8;
+    if (bs === 1){ bs = Number(hv.getBigUint64(8)); hl = 16; } else if (bs === 0) bs = file.size - off;
+    if (bs < 8) break;
+    if (type === 'moof' && bs < 64e6){
+      const u = await readBytes(file, off, bs), d = new DataView(u.buffer);
+      let prevEnd = off;
+      for (const traf of boxes(u, hl, bs)){
+        if (traf.type !== 'traf') continue;
+        const tfhd = child(u, traf, 'tfhd'); if (!tfhd) continue;
+        const fl = d.getUint32(tfhd.s) & 0xFFFFFF, id = d.getUint32(tfhd.s + 4);
+        let p = tfhd.s + 8, base = (fl & 0x20000) ? off : prevEnd;
+        if (fl & 1){ base = Number(d.getBigUint64(p)); p += 8; }
+        if (fl & 2) p += 4;
+        let dDur = trex.dur, dSize = trex.size, dFlags = trex.flags;
+        if (fl & 8){ dDur = d.getUint32(p); p += 4; }
+        if (fl & 0x10){ dSize = d.getUint32(p); p += 4; }
+        if (fl & 0x20){ dFlags = d.getUint32(p); p += 4; }
+        const tfdt = child(u, traf, 'tfdt');
+        let t = id === tid ? nextDts : 0;
+        if (tfdt) t = u[tfdt.s] === 1 ? Number(d.getBigUint64(tfdt.s + 4)) : d.getUint32(tfdt.s + 4);
+        let pos = base;
+        for (const tr of boxes(u, traf.s, traf.e)){
+          if (tr.type !== 'trun') continue;
+          const tfl = d.getUint32(tr.s) & 0xFFFFFF, cnt = d.getUint32(tr.s + 4); let q = tr.s + 8;
+          if (tfl & 1){ pos = base + d.getInt32(q); q += 4; }
+          let first = null; if (tfl & 4){ first = d.getUint32(q); q += 4; }
+          for (let i = 0; i < cnt; i++){
+            let sd = dDur, ss = dSize, sf = dFlags, co = 0;
+            if (tfl & 0x100){ sd = d.getUint32(q); q += 4; }
+            if (tfl & 0x200){ ss = d.getUint32(q); q += 4; }
+            if (tfl & 0x400){ sf = d.getUint32(q); q += 4; }
+            if (tfl & 0x800){ co = d.getInt32(q); q += 4; }
+            if (i === 0 && first != null) sf = first;
+            if (id === tid){ A.size.push(ss); A.offs.push(pos); A.dts.push(t); A.cto.push(co); A.dur.push(sd); A.key.push(sf & 0x10000 ? 0 : 1); }
+            pos += ss; t += sd;
+          }
+        }
+        if (id === tid) nextDts = t;
+        prevEnd = pos;
+      }
+    }
+    off += bs;
+  }
+  const n = A.size.length;
+  if (!n) return null;
+  const dts = Float64Array.from(A.dts), cts = new Float64Array(n);
+  for (let i = 0; i < n; i++) cts[i] = dts[i] + A.cto[i];
+  return {n, size: Uint32Array.from(A.size), offs: Float64Array.from(A.offs), dts, cts, dur: Float64Array.from(A.dur), key: Uint8Array.from(A.key)};
 }
 function hevcString(type, d){
   const space = d[1] >> 6, tier = (d[1] >> 5) & 1, prof = d[1] & 31;
@@ -1558,7 +1625,7 @@ function tick(){
     const x = S.t * S.pps - tlwrap.scrollLeft;
     if (x > tlwrap.clientWidth - 40 || x < 0) tlwrap.scrollLeft = S.t * S.pps - 60;
   }
-  if (!exporting){ syncMedia(); drawPreview(); }
+  if (!exporting){ try { syncMedia(); drawPreview(); } catch(e){ if (!tick.warned){ console.error('プレビュー', e); tick.warned = true; } } }
   updatePlayhead();
   requestAnimationFrame(tick);
 }
@@ -1634,6 +1701,7 @@ async function* decodeFrames(m, dm, a, b){
   let k0 = -1;
   for (const i of dm.keysByPres){ if (P[i] <= a + 1e-4) k0 = i; else break; }
   if (k0 < 0) k0 = dm.keysByPres[0];
+  if (k0 == null) return;
   const q = []; let err = null, wake = null, flushed = false;
   const sig = () => { if (wake){ const w = wake; wake = null; w(); } };
   const dec = new VideoDecoder({output: fr => { q.push(fr); sig(); }, error: e => { err = e; sig(); }});
@@ -1754,7 +1822,7 @@ const FC = {
     this.job = job;
     try {
       const dm = await demux(m);
-      if (!dm || !dm.editOK || !(await decoderOK(dm))){ m.noFC = true; return; }
+      if (!dm || !dm.editOK || !dm.n || !dm.keysByPres.length || !(await decoderOK(dm))){ m.noFC = true; return; }
       const P = dm.pres; let k = dm.keysByPres[0], next = null;
       for (const i of dm.keysByPres){ if (P[i] <= s + 1e-4) k = i; else { next = i; break; } }
       const a = P[k], b = Math.min(next != null ? P[next] : dm.endPres, Math.max(s, a) + 2.5);
@@ -1781,7 +1849,7 @@ const FC = {
       if (job.cancel){ if (r.frames.length){ r.b = r.frames[r.frames.length-1].t + 1 / (dm.fps || 30); r.done = true; } else this.drop(m, r); }
       else r.done = true;
       this.trim();
-    } catch(e){ console.warn('コマのため置き', e); }
+    } catch(e){ console.warn('コマのため置き', e); m.fcFail = (m.fcFail || 0) + 1; if (m.fcFail >= 2) m.noFC = true; }
     finally { if (this.job === job) this.job = null; }
   },
   drop(m, r){ const rs = this.map.get(m.id); const i = rs.indexOf(r); if (i >= 0) rs.splice(i, 1); for (const f of r.frames){ f.bmp.close(); this.count--; } },
@@ -2015,7 +2083,7 @@ const sameBytes = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i
 
 // そのままつなげるか（作り直さなくていいか）
 function copyable(c, dm, CW, CH, outRot){
-  return !!dm && dm.editOK && /^avc1$/.test(dm.codec) && !!dm.desc && dm.lenSize >= 1 &&
+  return !!dm && dm.editOK && dm.n > 0 && /^avc1$/.test(dm.codec) && !!dm.desc && dm.lenSize >= 1 &&
     c.speed === 1 && !c.rot && !hasCrop(c) && dm.rot === outRot && dm.codedW === CW && dm.codedH === CH;
 }
 // avcC の SPS/PPS を、長さ4バイトの NAL として並べたもの（途中で設定が変わるときにキーフレームの前に入れる）
