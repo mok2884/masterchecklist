@@ -159,10 +159,11 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.10</small></h1>
+  <h1>ムービーつなぎ<small>v0.11</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
+    <button id="btnSaveFolder" style="display:none" title="今の素材リストの動画をフォルダにコピーして、そこを作業フォルダにします。これ以降は編集のたびに自動で保存されます">フォルダに保存</button>
     <span id="folderName" class="lbl"></span>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
     <button id="btnUndo" title="元に戻す (Ctrl+Z)">↶ 戻す</button>
@@ -733,6 +734,7 @@ async function probe(m){
   }
   el.removeAttribute('src'); el.load();
 }
+let hintedFolder = false;
 async function importFiles(files, opts = {}){
   const added = [];
   for (const f of files){
@@ -757,7 +759,8 @@ async function importFiles(files, opts = {}){
   const msg = [];
   if (nv) msg.push(`映像 ${nv} 本を最後につなぎました`);
   if (na) msg.push(`音声 ${na} 本を再生位置に置きました（映像の元の音声を消すときは「映像の音声を全部オフ」）`);
-  toast(msg.join('。'), 5000);
+  if (!workDir && !hintedFolder){ msg.push('続きをあとでやるなら、上の「フォルダに保存」で動画ごとフォルダに残せます'); hintedFolder = true; }
+  toast(msg.join('。'), 6000);
   for (const m of added) queueDecode(m);
   for (const m of added) PX.enqueue(m);
   $('#resume').innerHTML = '';
@@ -1323,6 +1326,7 @@ function trimClip(c, side, v){
 function render(){
   renderBin(); renderTL(); renderInsp();
   $('#btnUndo').disabled = !undoS.length; $('#btnRedo').disabled = !redoS.length;
+  $('#btnSaveFolder').style.display = S.media.length && !workDir ? '' : 'none';
   $('#emptyMsg').style.display = S.clips.length ? 'none' : '';
   const anyOn = S.clips.some(c => !c.mute);
   $('#bMuteAll').textContent = anyOn ? '映像の音声を全部オフ' : '映像の音声を全部オン';
@@ -2887,6 +2891,58 @@ async function showResume(){
   $('#rsDrop').onclick = () => { try { localStorage.removeItem(BACKUP); } catch(e){} el.innerHTML = ''; };
 }
 $('#btnFolder').onclick = () => openFolder();
+// ドラッグで始めた編集を、あとから作業フォルダにする（素材の動画をフォルダにコピー）
+async function saveToFolder(){
+  if (!S.media.length){ toast('まだ素材がありません'); return; }
+  if (!window.showDirectoryPicker){ alert('このブラウザではフォルダを使えません。Chrome か Edge で開いてください。'); return; }
+  let dir;
+  try { dir = await window.showDirectoryPicker({id:'movie-tsunagi', mode:'readwrite'}); } catch(e){ return; }
+  try {
+    if ((await dir.queryPermission({mode:'readwrite'})) !== 'granted' && (await dir.requestPermission({mode:'readwrite'})) !== 'granted'){ toast('フォルダを使う許可がありませんでした'); return; }
+  } catch(e){ toast('フォルダを開けませんでした'); return; }
+  stopPlay(); exporting = true; cancelExport = false;
+  openModal('フォルダにコピー中', `「${dir.name}」に素材の動画をコピーしています。終わると、このフォルダが作業フォルダになります。`);
+  const total = S.media.reduce((a, m) => a + m.file.size, 0) || 1;
+  let doneBytes = 0, copied = 0, skipped = 0, renamed = 0;
+  const exists = async name => { try { return await (await dir.getFileHandle(name)).getFile(); } catch(e){ return null; } };
+  try {
+    for (const m of [...S.media].sort(cmpMedia)){
+      const have = await exists(m.name);
+      if (have && have.size === m.file.size){ skipped++; doneBytes += m.file.size; prog(doneBytes / total, `${m.name} はもうあるので飛ばしました`); continue; }
+      let name = m.name;
+      if (have){                                  // 同じ名前で中身の違うファイルがあるときは、名前の後ろに _2, _3 …
+        const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+        for (let k = 2; ; k++){ const n = `${base}_${k}${ext}`; const h2 = await exists(n); if (!h2){ name = n; break; } if (h2.size === m.file.size){ name = n; break; } }
+        renamed++;
+      }
+      const fh = await dir.getFileHandle(name, {create:true}), w = await fh.createWritable();
+      try {
+        const rd = m.file.stream().getReader();
+        while (true){
+          const {done, value} = await rd.read(); if (done) break;
+          await w.write(value); doneBytes += value.length;
+          prog(doneBytes / total, `${name} をコピー中（${copied + skipped + 1}/${S.media.length}）`);
+          if (cancelExport){ await w.abort(); throw new Error('中止しました'); }
+        }
+        await w.close();
+      } catch(e){ try { await w.abort(); } catch(_){} throw e; }
+      if (name !== m.name) m.name = name;
+      copied++;
+    }
+    workDir = dir; savedAt = null; lastSavedKey = '';
+    try { await kv.set('dir', dir); } catch(e){}
+    await saveNow(); showFolder(); render();
+    prog(1, `コピーした動画 ${copied} 本${skipped ? `、もうあったので飛ばした動画 ${skipped} 本` : ''}${renamed ? `（同じ名前で中身が違うもの ${renamed} 本は、名前の後ろに番号を付けました）` : ''}`);
+    $('#mTitle').textContent = 'フォルダに保存しました';
+    $('#mNote').textContent = 'これからは、編集のたびにこのフォルダへ自動で保存されます。続きをやるときは「フォルダを開く」でこのフォルダを選んでください。ダウンロードフォルダの元の動画は残っています（要らなければ消してかまいません）。';
+  } catch(err){
+    console.error(err);
+    $('#mTitle').textContent = 'フォルダへの保存をやめました';
+    $('#mStage').textContent = String(err && err.message || err);
+    $('#mNote').textContent = 'コピーの途中のファイルが残っていることがあります。作業フォルダにはしていません。';
+  } finally { exporting = false; closeModalButtons(); }
+}
+$('#btnSaveFolder').onclick = saveToFolder;
 window.addEventListener('pagehide', () => { try { if (S.media.length) localStorage.setItem(BACKUP, JSON.stringify(projectData())); } catch(e){} });
 
 /* ---------- 起動 ---------- */
