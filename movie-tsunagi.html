@@ -159,7 +159,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.11</small></h1>
+  <h1>ムービーつなぎ<small>v0.12</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -731,6 +731,7 @@ async function probe(m){
     } catch(e){}
     const dm = await demux(m);
     if (dm) m.fps = dm.fps;
+    await readMode(m);
   }
   el.removeAttribute('src'); el.load();
 }
@@ -923,8 +924,7 @@ const bgCv = document.createElement('canvas'), bgG = bgCv.getContext('2d');
 // src: 描くもの / sw,sh: その大きさ / srcRot: 素材の向き（ファイルに書かれた回転。video 要素なら 0）
 function compose(g, W, H, src, sw, sh, srcRot, c){
   g.save();
-  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  if (!src || !sw || !sh){ g.restore(); return; }
+  if (!src || !sw || !sh){ g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore(); return; }
   const ow = srcRot % 180 ? sh : sw, oh = srcRot % 180 ? sw : sh;
   const k = c.crop || NOCROP;
   const cx0 = k.l*ow, cy0 = k.t*oh, cw = ow*(1-k.l-k.r), ch = oh*(1-k.t-k.b);
@@ -940,19 +940,22 @@ function compose(g, W, H, src, sw, sh, srcRot, c){
     ctx.drawImage(src, -sw/2, -sh/2, sw, sh);
     ctx.restore();
   };
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  if (fitOf(c) === 'fill') draw(g, W, H, kFill);
+  // 画面全体を塗る回数をなるべく減らす（1コマごとに何度も全面を描くと、書き出しが遅くなる）
+  g.imageSmoothingEnabled = true;
+  if (fitOf(c) === 'fill'){ g.imageSmoothingQuality = 'medium'; draw(g, W, H, kFill); }
   else {
-    if (ew*kFit < W - 1 || eh*kFit < H - 1){     // 余白をぼかしで埋める
+    if (ew*kFit < W - 1 || eh*kFit < H - 1){     // 余白をぼかしで埋める：小さく描いて、ぼかして暗くしてから、全面に1回だけ広げる
       const bw = Math.max(16, Math.round(W/14)), bh = Math.max(16, Math.round(H/14));
       if (bgCv.width !== bw || bgCv.height !== bh){ bgCv.width = bw; bgCv.height = bh; }
       bgG.filter = 'none'; bgG.fillStyle = '#000'; bgG.fillRect(0, 0, bw, bh);
       bgG.imageSmoothingQuality = 'low';
       draw(bgG, bw, bh, kFill * bw / W);
       bgG.filter = 'blur(2px)'; bgG.drawImage(bgCv, 0, 0); bgG.filter = 'none';
+      bgG.fillStyle = 'rgba(0,0,0,.32)'; bgG.fillRect(0, 0, bw, bh);
+      g.imageSmoothingQuality = 'low';
       g.drawImage(bgCv, 0, 0, W, H);
-      g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, 0, W, H);
-    }
+    } else { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
+    g.imageSmoothingQuality = 'medium';
     draw(g, W, H, kFit);
   }
   g.restore();
@@ -1010,7 +1013,8 @@ function renderBin(){
     const ml = m.noAudio ? '' : m.hops ? `・${fmtL(loudOfHops(m.hops))}` : '';
     const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
     const pxTxt = m.kind === 'video' && m.px && !m.px.done ? `・<span style="color:var(--warn)">準備 ${Math.round(m.px.pct*100)}%</span>` : (m.kind === 'video' && !m.px ? '・準備待ち' : '');
-    const sub = (m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + pxTxt;
+    const rd = m.kind === 'video' && m.read && !m.read.direct ? `・<span style="color:var(--warn)" title="${esc(m.read.why)}。書き出しは再生しながらになるので、ほぼ実時間かかります">再生読み</span>` : '';
+    const sub = (m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + rd + pxTxt;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
       <div class="info"><div class="nm">${esc(fitName(m.name, nameW, FONT12))}</div><div class="sub">${sub}</div></div>
       <button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':'再生位置に置く'}">＋</button>`;
@@ -2061,6 +2065,20 @@ const PX = {
     return null;
   },
 };
+// 直接読めるか（読めないときは、その理由）。素材リストと書き出しの画面に出す
+async function readMode(m){
+  if (m.read) return m.read;
+  const dm = await demux(m);
+  let why = null;
+  if (!('VideoDecoder' in window)) why = 'このブラウザは直接の解読に対応していない';
+  else if (!dm) why = /\.(mp4|m4v|mov)$/i.test(m.name) ? 'ファイルの作りを読めない' : `${(m.name.split('.').pop() || '').toUpperCase()} 形式は直接読めない`;
+  else if (!dm.n) why = '中身の一覧が空';
+  else if (!dm.editOK) why = '編集リストが複雑';
+  else if (!(await decoderOK(dm))) why = `この形式（${codecName(dm.codec)}）をこのパソコンでは直接解読できない`;
+  m.read = why ? {direct:false, why} : {direct:true};
+  return m.read;
+}
+function codecName(c){ return /^avc/.test(c) ? 'H.264' : /^(hvc|hev)/.test(c) ? 'H.265' : /^av01/.test(c) ? 'AV1' : /^vp09/.test(c) ? 'VP9' : c; }
 async function openFrames(m, a, b, speed){
   const dm = await demux(m);
   if (dm && dm.editOK && await decoderOK(dm)) return decodeFrames(m, dm, a, b);
@@ -2238,7 +2256,9 @@ async function doExport(){
     prog(1, `できました：${name}（${(r.blob.size/1048576).toFixed(1)} MB・${r.secs.toFixed(0)}秒）`);
     $('#mTitle').textContent = '書き出し完了';
     const ld = lastLoud;
-    $('#mNote').textContent = `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
+    if (r.tm) console.log('書き出しの内訳', r.tm);
+    const tmTxt = r.tm ? `作り直した ${r.tm.n} コマの1コマあたり：読む ${r.tm.read.toFixed(0)}ms・画づくり ${r.tm.draw.toFixed(0)}ms・圧縮 ${r.tm.enc.toFixed(0)}ms（実時間は ${(1000/r.tm.fps).toFixed(0)}ms）。` : '';
+    $('#mNote').textContent = tmTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
   } catch(err){
     console.error(err);
     $('#mTitle').textContent = '書き出しに失敗しました';
@@ -2410,11 +2430,12 @@ async function exportTimeline(L, opts, report){
   };
   const disp = document.createElement('canvas'); disp.width = W; disp.height = H;
   const anyCopy = segs.some(s => s.kind === 'copy');
-  const dg = disp.getContext('2d', {alpha:false, willReadFrequently:anyCopy});
+  const dg = disp.getContext('2d', {alpha:false});
   const coded = outRot ? document.createElement('canvas') : disp;
   if (outRot){ coded.width = CW; coded.height = CH; }
-  const cg = coded.getContext('2d', {alpha:false, willReadFrequently:anyCopy});
+  const cg = coded.getContext('2d', {alpha:false});
   const keyInt = Math.max(1, Math.round(f * 2));
+  const tm = {read:0, draw:0, enc:0, n:0};
   const compA = document.createElement('canvas'), compB = document.createElement('canvas');
   for (const x of [compA, compB]){ x.width = W; x.height = H; x.getContext('2d', {willReadFrequently:true}); }
   const interp = new Interp(W, H);
@@ -2424,19 +2445,31 @@ async function exportTimeline(L, opts, report){
   const matrix709 = Math.min(CW, CH) >= 720;
   const yuvBuf = limited ? new Uint8Array(CW*CH*3/2) : null;
   const rgbCanvas = limited && !outRot ? disp : coded;
-  const rgbCtx = limited ? rgbCanvas.getContext('2d', {willReadFrequently:true}) : null;
+  const rgbCtx = limited ? rgbCanvas.getContext('2d') : null;
+  // RGBA → I420（リミテッドレンジ）。整数の計算で、2×2 画素ずつ一度に処理する
   const toI420 = () => {
-    const d = rgbCtx.getImageData(0, 0, CW, CH).data, Y = yuvBuf, cw = CW >> 1, ch = CH >> 1, U = CW*CH, V = U + cw*ch;
-    const kr = matrix709 ? 0.2126 : 0.299, kb = matrix709 ? 0.0722 : 0.114, kg = 1 - kr - kb;
-    const ys = 219/255, cs = 224/255, cbk = 0.5/(1-kb), crk = 0.5/(1-kr);
-    for (let i = 0, j = 0; i < CW*CH; i++, j += 4) Y[i] = 16 + ys*(kr*d[j] + kg*d[j+1] + kb*d[j+2]) + 0.5;
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++){
-      let r = 0, g = 0, b = 0;
-      for (const [dx, dy] of [[0,0],[1,0],[0,1],[1,1]]){ const j = ((2*y+dy)*CW + 2*x+dx) * 4; r += d[j]; g += d[j+1]; b += d[j+2]; }
-      r /= 4; g /= 4; b /= 4;
-      const yy = kr*r + kg*g + kb*b;
-      Y[U + y*cw + x] = 128 + cs*cbk*(b - yy) + 0.5;
-      Y[V + y*cw + x] = 128 + cs*crk*(r - yy) + 0.5;
+    const d = rgbCtx.getImageData(0, 0, CW, CH).data, Y = yuvBuf, cw = CW >> 1, U0 = CW*CH, V0 = U0 + cw*(CH >> 1), row = CW*4;
+    // 係数は 256 倍した整数（BT.709 か BT.601、リミテッドレンジ込み）
+    const yr = matrix709 ? 47 : 66, yg = matrix709 ? 157 : 129, yb = matrix709 ? 16 : 25;
+    const ur = matrix709 ? -26 : -38, ug = matrix709 ? -87 : -74, ub = 112;
+    const vr = 112, vg = matrix709 ? -102 : -94, vb = matrix709 ? -10 : -18;
+    let ci = 0;
+    for (let y = 0; y < CH; y += 2){
+      let i = y*row, yi = y*CW;
+      for (let x = 0; x < CW; x += 2, i += 8, yi += 2, ci++){
+        const r0 = d[i],     g0 = d[i+1],     b0 = d[i+2];
+        const r1 = d[i+4],   g1 = d[i+5],     b1 = d[i+6];
+        const j = i + row;
+        const r2 = d[j],     g2 = d[j+1],     b2 = d[j+2];
+        const r3 = d[j+4],   g3 = d[j+5],     b3 = d[j+6];
+        Y[yi]      = ((yr*r0 + yg*g0 + yb*b0 + 128) >> 8) + 16;
+        Y[yi+1]    = ((yr*r1 + yg*g1 + yb*b1 + 128) >> 8) + 16;
+        Y[yi+CW]   = ((yr*r2 + yg*g2 + yb*b2 + 128) >> 8) + 16;
+        Y[yi+CW+1] = ((yr*r3 + yg*g3 + yb*b3 + 128) >> 8) + 16;
+        const R = r0 + r1 + r2 + r3, G = g0 + g1 + g2 + g3, B = b0 + b1 + b2 + b3;
+        Y[U0 + ci] = ((ur*R + ug*G + ub*B + 512) >> 10) + 128;
+        Y[V0 + ci] = ((vr*R + vg*G + vb*B + 512) >> 10) + 128;
+      }
     }
   };
   const encodeCanvas = (srcCanvas, i, isKey) => {
@@ -2469,14 +2502,16 @@ async function exportTimeline(L, opts, report){
     const useInterp = c.interp && sp < 1;
     const it = await openFrames(m, a, b, sp);
     let A = null, B = null, compAOf = null, compBOf = null;
-    const nxt = async () => { const r = await it.next(); return r.done ? null : r.value; };
+    const nxt = async () => { const q0 = performance.now(); const r = await it.next(); tm.read += performance.now() - q0; return r.done ? null : r.value; };
     const comp = (fr, canvas) => { compose(canvas.getContext('2d'), W, H, fr.src, fr.sw, fr.sh, fr.srcRot, c); };
     try {
       B = await nxt();
       for (let i = s.i0; i < s.i1; i++){
         if (cancelExport) return;
         const st = srcAt(i);
+        let qd0 = performance.now();
         while (B && B.t <= st + 1e-4){ if (A) A.close(); A = B; B = await nxt(); }
+        qd0 = performance.now();
         let out;
         if (!A && !B) out = null;
         else if (!A || !B || !useInterp){
@@ -2493,8 +2528,10 @@ async function exportTimeline(L, opts, report){
           }
         }
         if (!out){ dg.fillStyle = '#000'; dg.fillRect(0, 0, W, H); out = disp; }
+        const q1 = performance.now(); tm.draw += q1 - qd0;
         encodeCanvas(out, i, i === s.i0 || (i - s.i0) % keyInt === 0);
         await waitQ();
+        tm.enc += performance.now() - q1; tm.n++;
         bump(useInterp ? 4 : 1);
         if ((i & 7) === 0) await nextTick();
       }
@@ -2533,10 +2570,12 @@ async function exportTimeline(L, opts, report){
     s.samples = out; s.avcC = dm.desc;
   };
 
-  let encodedSegs = 0, copiedClips = new Set();
+  let encodedSegs = 0, copiedClips = new Set(); const slowReads = new Set();
   for (const s of segs){
     if (s.kind === 'enc'){
-      report(null, `${s.te - s.ts < 3 && segs.some(x => x.kind === 'copy' && x.c === s.c) ? 'つなぎ目を作り直しています' : '映像を作っています'}：${media(s.c.mediaId).name}${s.c.interp && s.c.speed < 1 ? '（スーパースロー）' : ''}`);
+      const rmode = await readMode(media(s.c.mediaId));
+      if (!rmode.direct) slowReads.add(`${media(s.c.mediaId).name}（${rmode.why}）`);
+      report(null, `${s.te - s.ts < 3 && segs.some(x => x.kind === 'copy' && x.c === s.c) ? 'つなぎ目を作り直しています' : '映像を作っています'}：${media(s.c.mediaId).name}${s.c.interp && s.c.speed < 1 ? '（スーパースロー）' : ''}${rmode.direct ? '' : ' ― 直接読めないので再生しながら（ほぼ実時間）'}`);
       await encodeSeg(s); encodedSegs++;
     } else { await copySeg(s); copiedClips.add(s.c); }
     if (cancelExport){ try { ve && ve.close(); } catch(e){} return null; }
@@ -2566,7 +2605,7 @@ async function exportTimeline(L, opts, report){
     video:{samples:vs, desc:outAvcC, w:CW, h:CH, rot:outRot, mediaTime:Dmax, total:Math.round(T*VTS)},
     audio:{chunks:aChunks, desc:aDesc, codec:acfg.codec, bitrate:acfg.bitrate}
   });
-  return {blob, secs:(performance.now() - t0)/1000, copied:copiedClips.size, encodedSegs};
+  return {blob, secs:(performance.now() - t0)/1000, copied:copiedClips.size, encodedSegs, slowReads:[...slowReads], tm: tm.n ? {read:tm.read/tm.n, draw:tm.draw/tm.n, enc:tm.enc/tm.n, n:tm.n, fps:f} : null};
 }
 
 /* ---------- 音声のミックス ---------- */
