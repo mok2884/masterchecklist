@@ -37,13 +37,36 @@ header .lbl{color:var(--dim);font-size:12px}
 #bin{border-right:1px solid var(--line)}
 #insp{border-left:1px solid var(--line)}
 h2{font-size:12px;color:var(--dim);font-weight:600;margin:4px 0 8px;letter-spacing:.04em}
-.m{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid transparent;border-radius:5px;cursor:grab;margin-bottom:4px;background:#22262c}
+.m{display:flex;gap:6px;align-items:center;padding:3px 5px;border:1px solid transparent;border-radius:4px;cursor:grab;margin-bottom:2px;background:#22262c}
 .m:hover{border-color:var(--line)}
-.m .th{width:64px;height:36px;flex:none;background:#000 center/contain no-repeat;border-radius:3px;display:flex;align-items:center;justify-content:center;color:var(--ab);font-size:11px}
+.m .th{width:44px;height:25px;flex:none;background:#000 center/contain no-repeat;border-radius:3px;display:flex;align-items:center;justify-content:center;color:var(--ab);font-size:11px}
 .m .info{min-width:0;flex:1}
 .m .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-.m .sub{color:var(--dim);font-size:11px}
-.m .add{padding:1px 7px;font-size:12px}
+.m .sub{color:var(--dim);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.m .nm{line-height:1.3}
+.m .add{padding:0 6px;font-size:12px}
+#binTabs{display:flex;gap:4px;margin-bottom:8px}
+#binTabs button{flex:1;padding:3px 6px;font-size:12px}
+.binTools{display:flex;gap:4px;margin-bottom:6px}
+.binTools select{flex:1;min-width:0;font-size:12px;padding:2px 4px}
+.binTools button{font-size:12px;padding:2px 6px}
+#orderNote{margin-bottom:6px}
+#orderList{position:relative}
+.ord{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;padding:3px 6px;border-radius:4px;background:#22262c;margin-bottom:2px;cursor:grab;user-select:none;font-size:12px;border:1px solid transparent}
+.ord .no{color:var(--dim);text-align:right;font:11px ui-monospace,Consolas,monospace}
+.ord .on{white-space:nowrap;overflow:hidden}
+.ord .du{color:var(--dim);font:11px ui-monospace,Consolas,monospace}
+.ord.cur{background:#2a3442}
+.ord.cur .no{color:var(--red)}
+.ord.sel{border-color:#fff}
+.ord.dragging{opacity:.45}
+#ordLine{position:absolute;left:0;right:0;height:2px;background:#fff;display:none;pointer-events:none}
+#resume{margin-bottom:8px}
+#resume:empty{display:none}
+#resume .box{border:1px solid var(--warn);border-radius:6px;padding:8px;background:#2a2620}
+#resume .inl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#resume button{font-size:12px;padding:2px 8px}
+#folderName{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #drop{border:1px dashed #475060;border-radius:6px;padding:14px 8px;text-align:center;color:var(--dim);font-size:12px;margin-top:6px}
 body.dragging #drop{border-color:var(--acc);color:var(--text)}
 
@@ -136,9 +159,11 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.9</small></h1>
+  <h1>ムービーつなぎ<small>v0.10</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
+    <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
+    <span id="folderName" class="lbl"></span>
     <input id="file" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
     <button id="btnUndo" title="元に戻す (Ctrl+Z)">↶ 戻す</button>
     <button id="btnRedo" title="やり直す (Ctrl+Y)">↷ やり直し</button>
@@ -183,9 +208,24 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 
 <div id="main">
   <aside id="bin">
-    <h2>素材</h2>
-    <div id="mediaList"></div>
-    <div id="drop">ここ（またはどこでも）に<br>映像・音声ファイルをドロップ</div>
+    <div id="binTabs"><button data-tab="media" class="on">素材</button><button data-tab="order">つなぐ順</button></div>
+    <div id="resume"></div>
+    <div id="paneMedia">
+      <div class="binTools">
+        <select id="sortMode" title="素材の並び順。読み込むときも、この順でタイムラインにつなぎます">
+          <option value="name">名前順</option>
+          <option value="date" title="ファイルの日時（ダウンロードした順）">日時順</option>
+        </select>
+        <button id="bResort" title="タイムラインのクリップを、この順に並べ直す">この順に並べ直す</button>
+      </div>
+      <div id="mediaList"></div>
+      <div id="drop">ここ（またはどこでも）に<br>映像・音声ファイルをドロップ</div>
+    </div>
+    <div id="paneOrder" style="display:none">
+      <div class="note" id="orderNote"></div>
+      <div id="orderList"></div>
+    </div>
+    <input id="fileResume" type="file" multiple accept="video/*,audio/*,.mov,.mp4,.m4v,.webm,.mkv,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus" hidden>
   </aside>
   <section id="viewer">
     <div id="stage"><canvas id="cv" width="960" height="540"></canvas>
@@ -243,6 +283,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 <div id="modal"><div class="box">
   <h3 id="mTitle">書き出し中</h3>
   <div class="stage" id="mStage"></div>
+  <div class="stage" id="mEta"></div>
   <div id="prog"><div></div></div>
   <video id="mVideo" controls playsinline></video>
   <div class="note" id="mNote"></div>
@@ -268,6 +309,7 @@ const S = {
   media: [], clips: [], audios: [], sel: null, refId: null, cropEdit: null,
   t: 0, playing: false, pps: 40, markIn: null, markOut: null,
   out: {res:'ref', fps:'ref', fit:'blur', q:0.12, lufs:-24, norm:true},
+  sortMode: 'name',
 };
 let uid = 1;
 
@@ -343,10 +385,10 @@ function outSize(){
 const undoS = [], redoS = [];
 const snap = () => JSON.stringify({c:S.clips, a:S.audios, r:S.refId});
 function restore(s){ const o = JSON.parse(s); S.clips = o.c; S.audios = o.a; S.refId = o.r ?? null; if (S.sel && !findSel()) S.sel = null; if (S.cropEdit && !S.clips.some(c => c.id === S.cropEdit)) S.cropEdit = null; }
-function pushUndo(before){ if (before !== snap()){ undoS.push(before); if (undoS.length > 300) undoS.shift(); redoS.length = 0; } }
+function pushUndo(before){ if (before !== snap()){ undoS.push(before); if (undoS.length > 300) undoS.shift(); redoS.length = 0; scheduleSave(); } }
 function edit(fn){ const b = snap(); fn(); if (S.refId != null && !S.clips.some(c => c.id === S.refId)) S.refId = null; pushUndo(b); S.t = clamp(S.t, 0, totalDur()); render(); }
-function undo(){ if(!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); }
-function redo(){ if(!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); }
+function undo(){ if(!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); scheduleSave(); }
+function redo(){ if(!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); scheduleSave(); }
 function findSel(){
   if (!S.sel) return null;
   return S.sel.type === 'clip' ? S.clips.find(c => c.id === S.sel.id) : S.audios.find(a => a.id === S.sel.id);
@@ -691,7 +733,7 @@ async function probe(m){
   }
   el.removeAttribute('src'); el.load();
 }
-async function importFiles(files){
+async function importFiles(files, opts = {}){
   const added = [];
   for (const f of files){
     const kind = guessKind(f);
@@ -702,8 +744,9 @@ async function importFiles(files){
     if (!(m.duration > 0)){ toast(`${f.name}：長さが分かりません`); continue; }
     S.media.push(m); added.push(m);
   }
-  if (!added.length) { render(); return; }
-  added.sort((a,b) => a.name.localeCompare(b.name, 'ja', {numeric:true}));
+  if (!added.length) { render(); return added; }
+  added.sort(cmpMedia);
+  if (opts.timeline === false){ render(); for (const m of added) queueDecode(m); for (const m of added) PX.enqueue(m); return added; }
   edit(() => {
     for (const m of added){
       if (m.kind === 'video') S.clips.push(newClip(m));
@@ -717,6 +760,8 @@ async function importFiles(files){
   toast(msg.join('。'), 5000);
   for (const m of added) queueDecode(m);
   for (const m of added) PX.enqueue(m);
+  $('#resume').innerHTML = '';
+  return added;
 }
 
 /* ---------- 音声のデコードと波形 ---------- */
@@ -911,17 +956,60 @@ function compose(g, W, H, src, sw, sh, srcRot, c){
 }
 
 /* ---------- 描画: 素材リスト ---------- */
+/* ---------- 名前の途中を省略して、末尾を残す ---------- */
+const FONT12 = '12px system-ui,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif', FONT11 = '11px system-ui,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif';
+const measG = document.createElement('canvas').getContext('2d');
+const fitCache = new Map();
+function fitName(name, px, font){
+  px = Math.floor(px);
+  const key = name + '|' + px + '|' + font; if (fitCache.has(key)) return fitCache.get(key);
+  measG.font = font; const w = t => measG.measureText(t).width;
+  let r = name;
+  if (w(name) > px){
+    const dot = name.lastIndexOf('.'), ext = dot > 0 ? name.slice(dot) : '', base = dot > 0 ? name.slice(0, dot) : name;
+    const tail = base.slice(-8) + ext;
+    r = null;
+    for (let h = Math.min(base.length - 8, 60); h >= 1; h--){ const t = base.slice(0, h) + '…' + tail; if (w(t) <= px){ r = t; break; } }
+    if (!r){ let t = tail; while (t.length > 2 && w('…' + t) > px) t = t.slice(1); r = '…' + t; }
+  }
+  if (fitCache.size > 4000) fitCache.clear();
+  fitCache.set(key, r); return r;
+}
+/* ---------- 並び順（名前順／日時順） ---------- */
+function nameKey(n){ const m = n.match(/^(.*?)(?:\s*\((\d+)\))?(\.[^.]*)?$/) || [n, n, null, '']; return {stem: m[1], num: m[2] ? +m[2] : 0, ext: m[3] || ''}; }
+function cmpName(a, b){
+  const A = nameKey(a), B = nameKey(b);
+  return A.stem.localeCompare(B.stem, 'ja', {numeric:true}) || A.num - B.num || A.ext.localeCompare(B.ext) || a.localeCompare(b, 'ja', {numeric:true});
+}
+function cmpMedia(a, b){
+  if (S.sortMode === 'date'){ const d = (a.file.lastModified || 0) - (b.file.lastModified || 0); if (d) return d; }
+  return cmpName(a.name, b.name);
+}
+function resortTimeline(){
+  const rank = new Map([...S.media].sort(cmpMedia).map((m, i) => [m.id, i]));
+  const before = S.clips.map(c => c.id).join();
+  edit(() => { S.clips = S.clips.map((c, i) => [c, i]).sort((x, y) => (rank.get(x[0].mediaId) - rank.get(y[0].mediaId)) || (x[1] - y[1])).map(x => x[0]); });
+  if (S.clips.map(c => c.id).join() === before) toast('もうこの順に並んでいます');
+  else toast(`タイムラインを${S.sortMode === 'date' ? '日時順' : '名前順'}に並べ直しました${S.audios.length && $('#link').checked ? '（音声トラックは動かしていません）' : ''}`);
+}
+/* ---------- 描画: 左の欄（素材／つなぐ順） ---------- */
+let binTab = 'media';
 function renderBin(){
+  $('#paneMedia').style.display = binTab === 'media' ? '' : 'none';
+  $('#paneOrder').style.display = binTab === 'order' ? '' : 'none';
+  document.querySelectorAll('#binTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === binTab));
+  if (binTab === 'order'){ renderOrder(); return; }
   const el = $('#mediaList');
   el.innerHTML = '';
-  for (const m of S.media){
-    const d = document.createElement('div'); d.className = 'm'; d.draggable = true;
+  const nameW = Math.max(60, el.clientWidth - 44 - 30 - 20);
+  for (const m of [...S.media].sort(cmpMedia)){
+    const d = document.createElement('div'); d.className = 'm'; d.draggable = true; d.title = m.name;
     const ml = m.noAudio ? '' : m.hops ? `・${fmtL(loudOfHops(m.hops))}` : '';
     const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
-    const pxTxt = m.kind === 'video' && m.px && !m.px.done ? `<br><span style="color:var(--warn)">スクラブ準備 ${Math.round(m.px.pct*100)}%</span>` : (m.kind === 'video' && !m.px ? '<br><span style="color:var(--dim)">スクラブ準備 待ち</span>' : '');
-    const sub = (m.kind === 'video' ? `${m.w}×${m.h}${fpsTxt}・${secStr(m.duration)}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + pxTxt;
+    const pxTxt = m.kind === 'video' && m.px && !m.px.done ? `・<span style="color:var(--warn)">準備 ${Math.round(m.px.pct*100)}%</span>` : (m.kind === 'video' && !m.px ? '・準備待ち' : '');
+    const sub = (m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + pxTxt;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
-      <div class="info"><div class="nm" title="${esc(m.name)}">${esc(m.name)}</div><div class="sub">${sub}</div></div>
+      <div class="info"><div class="nm">${esc(fitName(m.name, nameW, FONT12))}</div><div class="sub">${sub}</div></div>
       <button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':'再生位置に置く'}">＋</button>`;
     d.querySelector('.add').onclick = () => edit(() => {
       if (m.kind === 'video') S.clips.push(newClip(m));
@@ -931,7 +1019,62 @@ function renderBin(){
     el.appendChild(d);
   }
 }
-
+function mmss(t){ const m = Math.floor(t/60), s = Math.floor(t - m*60); return `${m}:${String(s).padStart(2,'0')}`; }
+let orderCurId = null;
+function renderOrder(){
+  const L = layout(), el = $('#orderList'), cur = clipAt(S.t, L);
+  orderCurId = cur ? cur.c.id : null;
+  el.innerHTML = '<div id="ordLine"></div>';
+  const fw = Math.max(50, el.clientWidth - 22 - 46 - 24);
+  L.forEach((o, i) => {
+    const m = media(o.c.mediaId), d = document.createElement('div');
+    d.className = 'ord' + (cur && cur.c === o.c ? ' cur' : '') + (S.sel && S.sel.type === 'clip' && S.sel.id === o.c.id ? ' sel' : '');
+    d.dataset.idx = i; d.title = m.name;
+    d.innerHTML = `<span class="no">${i+1}</span><span class="on">${esc(fitName(m.name, fw, FONT12))}</span><span class="du">${mmss(o.end - o.start)}</span>`;
+    el.appendChild(d);
+  });
+  $('#orderNote').textContent = L.length ? `${L.length} 本・全体 ${mmss(videoEnd())}。クリックでその頭へ、上下にドラッグで入れ替え` : 'まだクリップがありません';
+}
+document.querySelectorAll('#binTabs button').forEach(b => b.onclick = () => { binTab = b.dataset.tab; renderBin(); });
+$('#sortMode').onchange = e => { S.sortMode = e.target.value; renderBin(); scheduleSave(); };
+$('#bResort').onclick = resortTimeline;
+$('#orderList').addEventListener('pointerdown', e => {
+  const row = e.target.closest('.ord'); if (!row || e.button !== 0) return;
+  e.preventDefault();
+  const list = $('#orderList'), bin = $('#bin'), from = +row.dataset.idx, y0 = e.clientY;
+  const rows = [...list.querySelectorAll('.ord')], line = $('#ordLine');
+  let moved = false, to = from, cy = y0;
+  const place = () => {
+    to = rows.filter(r => { const b = r.getBoundingClientRect(); return (b.top + b.bottom)/2 < cy; }).length;
+    const lr = list.getBoundingClientRect();
+    const y = to < rows.length ? rows[to].getBoundingClientRect().top - lr.top - 2 : rows[rows.length-1].getBoundingClientRect().bottom - lr.top;
+    line.style.top = y + 'px'; line.style.display = 'block';
+  };
+  const auto = setInterval(() => {               // 端まで来たら一覧を送る
+    if (!moved) return; const br = bin.getBoundingClientRect();
+    if (cy > br.bottom - 30) bin.scrollTop += 12; else if (cy < br.top + 30) bin.scrollTop -= 12; else return;
+    place();
+  }, 30);
+  drag(e, ev => {
+    cy = ev.clientY;
+    if (!moved && Math.abs(cy - y0) < 4) return;
+    moved = true; row.classList.add('dragging'); place();
+  }, () => {
+    clearInterval(auto); line.style.display = 'none'; row.classList.remove('dragging');
+    const L = layout();
+    if (!moved){
+      const o = L[from]; if (!o) return;
+      stopPlay(); S.sel = {type:'clip', id:o.c.id}; seekTo(o.start);
+      const x = o.start * S.pps; if (x < tlwrap.scrollLeft || x > tlwrap.scrollLeft + tlwrap.clientWidth - 40) tlwrap.scrollLeft = Math.max(0, x - 60);
+      render(); return;
+    }
+    const dest = to > from ? to - 1 : to;
+    if (dest !== from){
+      edit(() => { const c = S.clips.splice(from, 1)[0]; S.clips.splice(dest, 0, c); });
+      if (S.audios.length && $('#link').checked) toast('並べ替えでは、音声トラックは動かしていません');
+    }
+  });
+});
 /* ---------- 描画: タイムライン ---------- */
 const tlwrap = $('#tlwrap'), tlinner = $('#tlinner');
 function renderTL(){
@@ -958,8 +1101,11 @@ function renderTL(){
     if (hasCrop(c)) b.push('<span class="badge">切抜</span>');
     if (c.mute) b.push('<span class="badge mute">音声オフ</span>');
     else if (m.noAudio) b.push('<span class="badge">音声なし</span>');
-    const cdb = toDb(c.gain);
-    d.innerHTML = `<div class="thumbs" style="${m.thumb?`background-image:url(${m.thumb})`:''}"></div><div class="nm">${esc(m.name)}${!c.mute && Math.abs(cdb)>0.05?`　${cdb>0?'+':''}${cdb.toFixed(1)}dB`:''}</div><div class="badges">${b.join('')}</div><div class="h l"></div><div class="h r"></div>`;
+    const cdb = toDb(c.gain), gtxt = !c.mute && Math.abs(cdb) > 0.05 ? `　${cdb>0?'+':''}${cdb.toFixed(1)}dB` : '';
+    measG.font = FONT11;
+    const nmW = wpx - 14 - (gtxt ? measG.measureText(gtxt).width : 0);
+    d.title = m.name;
+    d.innerHTML = `<div class="thumbs" style="${m.thumb?`background-image:url(${m.thumb})`:''}"></div><div class="nm" style="text-overflow:clip">${nmW > 14 ? esc(fitName(m.name, nmW, FONT11)) : ''}${gtxt}</div><div class="badges">${b.join('')}</div><div class="h l"></div><div class="h r"></div>`;
     if (m.peaks && !c.mute && wpx > 6){
       const cv = document.createElement('canvas');
       drawWave(cv, m, c.in, c.out, wpx, 30, 'rgba(200,225,255,.55)');
@@ -1015,6 +1161,7 @@ function drawRuler(){
   g.stroke();
 }
 function updatePlayhead(){
+  if (binTab === 'order'){ const cur = clipAt(S.t); const id = cur ? cur.c.id : null; if (id !== orderCurId) renderOrder(); }
   $('#playhead').style.left = (S.t * S.pps) + 'px';
   $('#tc').innerHTML = `${tc(S.t)} <span>/ ${tc(videoEnd())}</span>`;
 }
@@ -1675,10 +1822,10 @@ $('#bOut').onclick = () => { S.markOut = S.t; if (S.markIn != null && S.markIn >
 $('#bCutRange').onclick = doCutRange;
 $('#bMuteAll').onclick = () => { const anyOn = S.clips.some(c => !c.mute); edit(() => S.clips.forEach(c => c.mute = anyOn)); };
 $('#zIn').onclick = () => zoom(1.5); $('#zOut').onclick = () => zoom(1/1.5); $('#zFit').onclick = zoomFit;
-for (const [id, key] of [['#outRes','res'],['#outFps','fps'],['#outFit','fit']]) $(id).onchange = e => { S.out[key] = e.target.value; render(); };
-$('#outQ').onchange = e => { S.out.q = +e.target.value; };
-$('#outLufs').onchange = e => { S.out.lufs = +e.target.value; renderInsp(); };
-$('#outNorm').onchange = e => { S.out.norm = e.target.checked; };
+for (const [id, key] of [['#outRes','res'],['#outFps','fps'],['#outFit','fit']]) $(id).onchange = e => { S.out[key] = e.target.value; render(); scheduleSave(); };
+$('#outQ').onchange = e => { S.out.q = +e.target.value; scheduleSave(); };
+$('#outLufs').onchange = e => { S.out.lufs = +e.target.value; renderInsp(); scheduleSave(); };
+$('#outNorm').onchange = e => { S.out.norm = e.target.checked; scheduleSave(); };
 $('#bLevel').onclick = () => levelItems();
 $('#btnExport').onclick = () => doExport();
 function step(n){ stopPlay(); const f = fpsv(); seekTo((Math.round(S.t * f) + n) / f); }
@@ -2045,12 +2192,26 @@ class Interp {
    ==================================================================== */
 let exporting = false, cancelExport = false, lastLoud = null;
 function modal(show){ $('#modal').style.display = show ? 'flex' : 'none'; if (!show){ const v = $('#mVideo'); v.pause(); v.removeAttribute('src'); v.style.display = 'none'; $('#modal').classList.remove('wide'); } }
-function prog(p, stage){ if (p != null) $('#prog div').style.width = (clamp(p,0,1)*100).toFixed(1) + '%'; if (stage != null) $('#mStage').textContent = stage; }
+let expT0 = 0, etaS = null;
+function fmtLeft(s){ s = Math.max(0, s); return s < 60 ? `${Math.max(1, Math.ceil(s))}秒` : `${Math.floor(s/60)}分${String(Math.round(s % 60)).padStart(2,'0')}秒`; }
+function prog(p, stage){
+  if (p != null){
+    $('#prog div').style.width = (clamp(p,0,1)*100).toFixed(1) + '%';
+    const el = (performance.now() - expT0) / 1000;
+    if (p > 0.04 && p < 0.995 && el > 2){
+      const est = el * (1 - p) / p;
+      etaS = etaS == null ? est : etaS * 0.85 + est * 0.15;     // 急に跳ねないよう、ならして出す
+      $('#mEta').textContent = `あと約 ${fmtLeft(etaS)}（ここまで ${fmtLeft(el)}）`;
+    }
+  }
+  if (stage != null) $('#mStage').textContent = stage;
+}
 function openModal(title, note){
+  expT0 = performance.now(); etaS = null; $('#mEta').textContent = '';
   $('#mTitle').textContent = title; $('#mCancel').style.display = ''; $('#mClose').style.display = 'none';
   $('#mNote').textContent = note || ''; $('#prog').style.display = ''; modal(true); prog(0, '準備しています');
 }
-function closeModalButtons(){ $('#mCancel').style.display = 'none'; $('#mClose').style.display = ''; }
+function closeModalButtons(){ $('#mEta').textContent = '';  $('#mCancel').style.display = 'none'; $('#mClose').style.display = ''; }
 $('#mCancel').onclick = () => { cancelExport = true; };
 $('#mClose').onclick = () => modal(false);
 
@@ -2613,9 +2774,125 @@ function muxMP4(o){
   return new Blob(parts, {type:'video/mp4'});
 }
 
+/* ====================================================================
+   作業フォルダと、編集データの自動保存
+   ・「フォルダを開く」：中の動画を読み込み、編集データ（movie-tsunagi.json）をそのフォルダに自動保存
+   ・ブラウザの中にも控えを取り、次に開いたとき「前回の続き」から戻せる
+   ==================================================================== */
+const PROJ = 'movie-tsunagi.json', BACKUP = 'movie-tsunagi.backup';
+let workDir = null, saveTimer = null, lastSavedKey = '', savedAt = null;
+const kv = {
+  db: null,
+  open(){ return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('movie-tsunagi', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); }); },
+  async get(k){ const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+};
+function projectData(){
+  return {app:'movie-tsunagi', ver:1, saved:new Date().toISOString(), folder: workDir ? workDir.name : null,
+    media: S.media.map(m => ({id:m.id, name:m.name, size:m.file.size, lm:m.file.lastModified, kind:m.kind})),
+    clips:S.clips, audios:S.audios, refId:S.refId, out:S.out, sortMode:S.sortMode, link:$('#link').checked, t:S.t, pps:S.pps};
+}
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+async function saveNow(){
+  if (!S.media.length) return;
+  const d = projectData(), json = JSON.stringify(d);
+  const key = JSON.stringify([d.media.map(x => x.name), d.clips, d.audios, d.refId, d.out, d.sortMode, d.link]);
+  if (key === lastSavedKey) return;
+  lastSavedKey = key;
+  try { localStorage.setItem(BACKUP, json); } catch(e){}
+  if (workDir){
+    try {
+      const fh = await workDir.getFileHandle(PROJ, {create:true}), w = await fh.createWritable();
+      await w.write(json); await w.close();
+      savedAt = new Date(); showFolder();
+    } catch(e){ console.warn('保存', e); lastSavedKey = ''; toast('作業フォルダに保存できませんでした（フォルダの許可を確かめてください）', 5000); }
+  }
+}
+function showFolder(){
+  const el = $('#folderName');
+  if (!workDir){ el.textContent = ''; return; }
+  const t = savedAt ? `・${String(savedAt.getHours()).padStart(2,'0')}:${String(savedAt.getMinutes()).padStart(2,'0')} 保存` : '';
+  el.textContent = `作業フォルダ：${workDir.name}${t}`; el.title = `編集データはこのフォルダの ${PROJ} に自動で保存されます`;
+}
+function resetAll(){
+  stopPlay();
+  for (const o of [...clipEls.values(), ...audEls.values()]){ try { o.v.pause(); o.v.removeAttribute('src'); o.v.load(); } catch(e){} }
+  clipEls.clear(); audEls.clear();
+  for (const m of S.media){ try { URL.revokeObjectURL(m.url); } catch(e){} if (m.px) m.px.img = []; }
+  PX.queue.length = 0; PX.lru.forEach(b => b.close()); PX.lru.clear();
+  S.media = []; S.clips = []; S.audios = []; S.refId = null; S.sel = null; S.cropEdit = null; S.t = 0; S.markIn = S.markOut = null;
+  undoS.length = 0; redoS.length = 0; lastSavedKey = '';
+  render();
+}
+async function openFolder(handle){
+  if (!handle && !window.showDirectoryPicker){ alert('このブラウザではフォルダを開けません。Chrome か Edge で開いてください。'); return; }
+  try { if (!handle) handle = await window.showDirectoryPicker({id:'movie-tsunagi', mode:'readwrite'}); } catch(e){ return; }
+  try {
+    if ((await handle.queryPermission({mode:'readwrite'})) !== 'granted' && (await handle.requestPermission({mode:'readwrite'})) !== 'granted'){ toast('フォルダを使う許可がありませんでした'); return; }
+  } catch(e){ toast('フォルダを開けませんでした'); return; }
+  if (S.media.length && !confirm('今の編集を閉じて、このフォルダを開きますか？\n（今の編集は、ブラウザの控えに最後の状態が残っています）')) return;
+  if (S.media.length){ await saveNow(); resetAll(); }
+  workDir = handle; savedAt = null; showFolder();
+  try { await kv.set('dir', handle); } catch(e){}
+  const files = []; let proj = null;
+  for await (const [name, h] of handle.entries()){
+    if (h.kind !== 'file') continue;
+    if (name === PROJ){ try { proj = JSON.parse(await (await h.getFile()).text()); } catch(e){} continue; }
+    const f = await h.getFile(); if (guessKind(f)) files.push(f);
+  }
+  if (!files.length && !proj){ toast('このフォルダには動画・音声がありません。動画を入れてから開き直してください', 6000); return; }
+  toast(`「${handle.name}」を読み込んでいます（${files.length} 本）`, 4000);
+  if (proj && proj.app === 'movie-tsunagi') await restoreProject(proj, files, true);
+  else { await importFiles(files); scheduleSave(); }
+}
+// 保存しておいた編集データを、読み込んだファイルに当てはめて元に戻す
+async function restoreProject(p, files, fromFolder){
+  const used = new Set(), pairs = [], missing = [];
+  for (const pm of p.media || []){
+    const f = files.find(f => !used.has(f) && f.name === pm.name && f.size === pm.size) || files.find(f => !used.has(f) && f.name === pm.name);
+    if (f){ used.add(f); pairs.push([pm, f]); } else missing.push(pm.name);
+  }
+  if (p.sortMode){ S.sortMode = p.sortMode; $('#sortMode').value = p.sortMode; }
+  const added = await importFiles(pairs.map(x => x[1]), {timeline:false}) || [];
+  const mid = new Map(); for (const [pm, f] of pairs){ const m = added.find(a => a.file === f); if (m) mid.set(pm.id, m.id); }
+  const cid = new Map();
+  S.clips = (p.clips || []).filter(c => mid.has(c.mediaId)).map(c => { const n = {...c, id:uid++, mediaId:mid.get(c.mediaId)}; cid.set(c.id, n.id); return n; });
+  S.audios = (p.audios || []).filter(a => mid.has(a.mediaId)).map(a => ({...a, id:uid++, mediaId:mid.get(a.mediaId)}));
+  S.refId = p.refId != null && cid.has(p.refId) ? cid.get(p.refId) : null;
+  if (p.out){ Object.assign(S.out, p.out); $('#outRes').value = S.out.res; $('#outFps').value = S.out.fps; $('#outFit').value = S.out.fit; $('#outQ').value = String(S.out.q); $('#outLufs').value = String(S.out.lufs); $('#outNorm').checked = !!S.out.norm; }
+  if (p.link != null) $('#link').checked = !!p.link;
+  if (p.pps) S.pps = p.pps;
+  S.t = clamp(p.t || 0, 0, totalDur()); S.sel = null;
+  undoS.length = 0; redoS.length = 0;
+  const extra = files.filter(f => !used.has(f) && guessKind(f));
+  if (extra.length) await importFiles(extra, {timeline:false});
+  render(); lastSavedKey = ''; scheduleSave();
+  $('#resume').innerHTML = '';
+  const msg = [`前回の編集に戻しました（クリップ ${S.clips.length} 本）`];
+  if (extra.length) msg.push(`新しい素材 ${extra.length} 本は素材リストにだけ入れました`);
+  if (missing.length) msg.push(`見つからない素材 ${missing.length} 本（${missing.slice(0,3).join('、')}${missing.length > 3 ? ' ほか' : ''}）のクリップは外しました`);
+  toast(msg.join('。'), 8000);
+}
+async function showResume(){
+  let b = null; try { b = JSON.parse(localStorage.getItem(BACKUP) || 'null'); } catch(e){}
+  if (!b || !b.clips || !b.clips.length || S.media.length) return;
+  let dir = null; try { dir = await kv.get('dir'); } catch(e){}
+  const d = new Date(b.saved), when = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const el = $('#resume');
+  el.innerHTML = `<div class="box"><div class="note"><b style="color:var(--text)">前回の続き</b><br>${when}・クリップ ${b.clips.length} 本${b.folder ? `<br>フォルダ「${esc(b.folder)}」` : ''}</div>
+    <div class="inl">${dir && b.folder && dir.name === b.folder ? '<button id="rsDir" class="pri">フォルダを開き直す</button>' : ''}<button id="rsFiles">動画を入れ直して続ける</button><button id="rsDrop">消す</button></div></div>`;
+  if ($('#rsDir')) $('#rsDir').onclick = () => openFolder(dir);
+  $('#rsFiles').onclick = () => $('#fileResume').click();
+  $('#fileResume').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await restoreProject(b, fs, false); };
+  $('#rsDrop').onclick = () => { try { localStorage.removeItem(BACKUP); } catch(e){} el.innerHTML = ''; };
+}
+$('#btnFolder').onclick = () => openFolder();
+window.addEventListener('pagehide', () => { try { if (S.media.length) localStorage.setItem(BACKUP, JSON.stringify(projectData())); } catch(e){} });
+
 /* ---------- 起動 ---------- */
 render();
 requestAnimationFrame(tick);
+showResume();
 if (!('VideoEncoder' in window)) toast('このブラウザでは書き出しができません。Chrome か Edge で開いてください。', 8000);
 </script>
 </body>
