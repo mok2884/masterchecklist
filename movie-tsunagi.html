@@ -159,7 +159,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.12</small></h1>
+  <h1>ムービーつなぎ<small>v0.13</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -1004,7 +1004,8 @@ function renderBin(){
   $('#paneMedia').style.display = binTab === 'media' ? '' : 'none';
   $('#paneOrder').style.display = binTab === 'order' ? '' : 'none';
   document.querySelectorAll('#binTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === binTab));
-  if (binTab === 'order'){ renderOrder(); return; }
+  const bin = $('#bin'), keep = bin.scrollTop;               // 作り直してもスクロール位置は保つ
+  if (binTab === 'order'){ renderOrder(); bin.scrollTop = keep; return; }
   const el = $('#mediaList');
   el.innerHTML = '';
   const nameW = Math.max(60, el.clientWidth - 44 - 30 - 20);
@@ -1012,7 +1013,7 @@ function renderBin(){
     const d = document.createElement('div'); d.className = 'm'; d.draggable = true; d.title = m.name;
     const ml = m.noAudio ? '' : m.hops ? `・${fmtL(loudOfHops(m.hops))}` : '';
     const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
-    const pxTxt = m.kind === 'video' && m.px && !m.px.done ? `・<span style="color:var(--warn)">準備 ${Math.round(m.px.pct*100)}%</span>` : (m.kind === 'video' && !m.px ? '・準備待ち' : '');
+    const pxTxt = `<span class="pxp" data-mid="${m.id}">${pxLabel(m)}</span>`;
     const rd = m.kind === 'video' && m.read && !m.read.direct ? `・<span style="color:var(--warn)" title="${esc(m.read.why)}。書き出しは再生しながらになるので、ほぼ実時間かかります">再生読み</span>` : '';
     const sub = (m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + rd + pxTxt;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
@@ -1022,8 +1023,25 @@ function renderBin(){
       if (m.kind === 'video') S.clips.push(newClip(m));
       else S.audios.push({id:uid++, mediaId:m.id, start:S.t, in:0, out:m.duration, gain:1});
     });
+    if (m.kind === 'video' && !m.noAudio){              // 映像の音声だけを、音声の段の再生位置に置く
+      const ab = document.createElement('button'); ab.className = 'add'; ab.textContent = '♪'; ab.title = 'この動画の音声だけを、音声の段の再生位置に置く';
+      ab.onclick = () => edit(() => { S.audios.push({id:uid++, mediaId:m.id, start:S.t, in:0, out:m.duration, gain:1}); S.sel = {type:'audio', id:S.audios[S.audios.length-1].id}; });
+      d.insertBefore(ab, d.querySelector('.add'));
+    }
     d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/x-media', String(m.id)); e.dataTransfer.effectAllowed = 'copy'; });
     el.appendChild(d);
+  }
+  bin.scrollTop = keep;
+}
+function pxLabel(m){
+  if (m.kind !== 'video') return '';
+  if (m.px && !m.px.done) return `・<span style="color:var(--warn)">準備 ${Math.round(m.px.pct*100)}%</span>`;
+  return m.px ? '' : '・準備待ち';
+}
+function binProgress(){                                  // 準備の % だけ書き換える（リストは作り直さない）
+  for (const sp of document.querySelectorAll('#mediaList .pxp')){
+    const m = media(+sp.dataset.mid); if (!m) continue;
+    const t = pxLabel(m); if (sp.innerHTML !== t) sp.innerHTML = t;
   }
 }
 function mmss(t){ const m = Math.floor(t/60), s = Math.floor(t - m*60); return `${m}:${String(s).padStart(2,'0')}`; }
@@ -1129,7 +1147,10 @@ function renderTL(){
     const wpx = (a.out - a.in) * pps;
     Object.assign(d.style, {left:(a.start*pps)+'px', width:Math.max(2,wpx)+'px', top:(TRACK.aTop+2)+'px', height:(TRACK.aH-4)+'px'});
     const gdb = toDb(a.gain);
-    d.innerHTML = `<div class="nm">${esc(m.name)}${Math.abs(gdb)>0.05?`　${gdb>0?'+':''}${gdb.toFixed(1)}dB`:''}</div><div class="h l"></div><div class="h r"></div>`;
+    const gtx = Math.abs(gdb) > 0.05 ? `　${gdb>0?'+':''}${gdb.toFixed(1)}dB` : '', pre = m.kind === 'video' ? '映像の音声：' : '';
+    measG.font = FONT11; const aw = wpx - 14 - measG.measureText(pre + gtx).width;
+    d.title = (pre ? '映像の音声：' : '') + m.name;
+    d.innerHTML = `<div class="nm" style="text-overflow:clip">${pre}${aw > 14 ? esc(fitName(m.name, aw, FONT11)) : ''}${gtx}</div><div class="h l"></div><div class="h r"></div>`;
     if (m.peaks && wpx > 6){
       const cv = document.createElement('canvas');
       drawWave(cv, m, a.in, a.out, wpx, 44, 'rgba(210,255,225,.7)');
@@ -1168,7 +1189,7 @@ function drawRuler(){
   g.stroke();
 }
 function updatePlayhead(){
-  if (binTab === 'order'){ const cur = clipAt(S.t); const id = cur ? cur.c.id : null; if (id !== orderCurId) renderOrder(); }
+  if (binTab === 'order'){ const cur = clipAt(S.t); const id = cur ? cur.c.id : null; if (id !== orderCurId){ const bin = $('#bin'), keep = bin.scrollTop; renderOrder(); bin.scrollTop = keep; } }
   $('#playhead').style.left = (S.t * S.pps) + 'px';
   $('#tc').innerHTML = `${tc(S.t)} <span>/ ${tc(videoEnd())}</span>`;
 }
@@ -1249,7 +1270,8 @@ function renderClipInsp(el, c, m){
       <div class="note" style="margin-top:4px">切り抜いたあと：${Math.round(m.w*(1-k.l-k.r))}×${Math.round(m.h*(1-k.t-k.b))}</div></div>
     <div class="row"><div class="k">画面への収め方</div>
       <select id="iFit"><option value="">全体の設定に従う</option><option value="blur">全体を収める (余白はぼかし)</option><option value="fill">画面いっぱい (はみ出しを切る)</option></select></div>
-    <hr><div class="inl" style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除して詰める</button></div>`;
+    <hr>${m.noAudio ? '' : `<div class="row"><button id="bDetach" ${c.mute ? 'disabled' : ''} title="このクリップの音声を、同じ位置で下の音声の段に出します。ドラッグで別の映像の下へ動かせます">音声を切り離す</button>${c.mute ? '<span class="note">（元の音声がオフです）</span>' : ''}</div>`}
+    <div class="inl" style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除して詰める</button></div>`;
   $('#iFit').value = c.fit || '';
   $('#iIn').onchange = e => { const v = clamp(+e.target.value, 0, c.out - 0.02); trimClip(c, 'l', v); };
   $('#iOut').onchange = e => { const v = clamp(+e.target.value, c.in + 0.02, m.duration); trimClip(c, 'r', v); };
@@ -1288,9 +1310,20 @@ function renderClipInsp(el, c, m){
   for (const id of ['#cL','#cR','#cT','#cB']) $(id).onchange = setCrop;
   $('#iFit').onchange = e => edit(() => { c.fit = e.target.value || null; });
   $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
+  if ($('#bDetach')) $('#bDetach').onclick = () => detachAudio(c);
+}
+// クリップの音声を切り離して、音声の段に置く（元のクリップの音声はオフ）
+function detachAudio(c){
+  const o = layout().find(o => o.c === c); if (!o) return;
+  let a;
+  edit(() => {
+    a = {id:uid++, mediaId:c.mediaId, start:o.start, in:c.in, out:c.out, gain:c.gain};
+    S.audios.push(a); c.mute = true; S.sel = {type:'audio', id:a.id};
+  });
+  toast(c.speed !== 1 ? '音声を切り離しました。速度を変えたクリップなので、音声は元の速さ（長さが映像と違います）。ドラッグで別の映像の下へ動かせます' : '音声を切り離しました。元のクリップの音声はオフにしました。ドラッグで別の映像の下へ動かせます', 6000);
 }
 function renderAudioInsp(el, a, m){
-  el.innerHTML = `<h2>差し替え音声</h2>
+  el.innerHTML = `<h2>${m.kind === 'video' ? '差し替え音声（映像から）' : '差し替え音声'}</h2>
     <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">素材の長さ ${secStr(m.duration)}</div></div>
     <div class="row"><div class="k">タイムラインのどこに置くか（秒）</div>
       <div class="inl"><input type="number" id="aStart" step="0.01" min="0" value="${a.start.toFixed(3)}"><button id="aToPh">再生位置へ</button></div></div>
@@ -1580,6 +1613,14 @@ tlwrap.addEventListener('drop', e => {
   const id = e.dataTransfer.getData('text/x-media'); if (!id) return;
   e.preventDefault(); e.stopPropagation();
   const m = media(+id), t = tAtX(e.clientX);
+  const y = e.clientY - tlinner.getBoundingClientRect().top;
+  if (m.kind === 'video' && y >= TRACK.aTop - 4){         // 動画を音声の段に落としたら、音声だけを置く
+    if (m.noAudio){ toast('この動画には音声がありません'); return; }
+    let st = Math.max(0, t); const sn = snapT(st, snapPoints()); if (sn != null) st = sn;
+    edit(() => { S.audios.push({id:uid++, mediaId:m.id, start:st, in:0, out:m.duration, gain:1}); S.sel = {type:'audio', id:S.audios[S.audios.length-1].id}; });
+    toast('動画の音声だけを音声の段に置きました（映像は入れていません）');
+    return;
+  }
   edit(() => {
     if (m.kind === 'video'){
       const L = layout(); const idx = L.filter(o => (o.start + o.end)/2 < t).length;
@@ -2022,7 +2063,7 @@ const PX = {
         px.pct = clamp(fr.t / Math.max(0.01, m.duration), 0, 0.99);
         fr.close();
         while (inflight.length >= 6) await flushOne();
-        if (performance.now() - shown > 700){ shown = performance.now(); renderBin(); }
+        if (performance.now() - shown > 700){ shown = performance.now(); binProgress(); }
         if (S.playing) await new Promise(r => setTimeout(r, 4));
       }
       while (inflight.length) await flushOne();
