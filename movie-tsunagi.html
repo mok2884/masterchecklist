@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.17</small></h1>
+  <h1>ムービーつなぎ<small>v0.18</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -185,11 +185,13 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
     <span class="lbl">出力</span>
     <select id="outRes" title="出力サイズ">
       <option value="ref" selected>基準クリップに合わせる</option>
-      <option value="1920x1080">1920×1080 (横)</option>
-      <option value="1280x720">1280×720 (横)</option>
-      <option value="3840x2160">3840×2160 (4K)</option>
-      <option value="1080x1920">1080×1920 (縦)</option>
-      <option value="1080x1080">1080×1080 (正方形)</option>
+      <option value="1920x1080">1920×1080 (横 16:9)</option>
+      <option value="1280x720">1280×720 (横 16:9)</option>
+      <option value="3840x2160">3840×2160 (4K 16:9)</option>
+      <option value="1440x1080">1440×1080 (横 4:3)</option>
+      <option value="1080x1920">1080×1920 (縦 9:16)</option>
+      <option value="1080x1440">1080×1440 (縦 3:4)</option>
+      <option value="1080x1080">1080×1080 (正方形 1:1)</option>
     </select>
     <select id="outFps" title="フレームレート">
       <option value="ref" selected>基準クリップの fps</option>
