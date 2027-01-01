@@ -110,7 +110,7 @@ body.resizing{cursor:ns-resize;user-select:none}
 .crops input{width:70px}
 hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 
-#tl{background:var(--panel);display:flex;flex-direction:column;height:300px}
+#tl{background:var(--panel);display:flex;flex-direction:column;height:340px}
 #tlbar{display:flex;align-items:center;gap:6px;padding:5px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #tlbar .sp{flex:1}
 #tlbar .lbl{color:var(--dim);font-size:12px}
@@ -121,14 +121,17 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 #tlinner{position:relative;height:100%;min-width:100%}
 #ruler{position:absolute;top:0;left:0;height:22px;pointer-events:none}
 .trackbg{position:absolute;left:0;right:0;background:#17191d;border-top:1px solid #23272d;border-bottom:1px solid #23272d}
-.clip,.aclip,.oclip{position:absolute;border-radius:4px;overflow:hidden;cursor:grab;user-select:none}
+.clip,.aclip,.oclip,.gclip{position:absolute;border-radius:4px;overflow:hidden;cursor:grab;user-select:none}
 .clip{background:var(--v);border:1px solid var(--vb)}
 .aclip{background:var(--a);border:1px solid var(--ab)}
 .oclip{background:#5b3a80;border:1px solid #a07ad0}
+.gclip{background:#7a5a1a;border:1px solid #d2a64a}
+.gclip .nm{position:absolute;left:0;right:0;top:0;font-size:11px;padding:1px 6px;white-space:nowrap;overflow:hidden;pointer-events:none;background:rgba(0,0,0,.25)}
+.gclip .thumbs{position:absolute;left:0;right:0;top:15px;bottom:0;background-repeat:no-repeat;background-size:auto 100%;background-position:4px 0;opacity:.9;pointer-events:none}
 .oclip .nm{position:absolute;left:0;right:0;top:0;font-size:11px;padding:1px 6px;white-space:nowrap;overflow:hidden;pointer-events:none;background:rgba(0,0,0,.25)}
 .oclip .thumbs{position:absolute;left:0;right:0;top:16px;bottom:0;background-repeat:repeat-x;background-size:auto 100%;opacity:.8;pointer-events:none}
 .oclip .mode{position:absolute;right:4px;bottom:3px;font-size:10px;background:rgba(0,0,0,.6);padding:0 4px;border-radius:3px;pointer-events:none}
-.clip.sel,.aclip.sel,.oclip.sel{box-shadow:0 0 0 2px #fff inset}
+.clip.sel,.aclip.sel,.oclip.sel,.gclip.sel{box-shadow:0 0 0 2px #fff inset}
 .clip.drag{opacity:.45}
 .clip .thumbs{position:absolute;left:0;right:0;top:16px;height:34px;background-repeat:repeat-x;background-size:auto 100%;opacity:.85;pointer-events:none}
 .clip .nm,.aclip .nm{position:absolute;left:0;right:0;top:0;font-size:11px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:rgba(0,0,0,.25)}
@@ -167,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.15</small></h1>
+  <h1>ムービーつなぎ<small>v0.16</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -228,7 +231,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
         <button id="bResort" title="タイムラインのクリップを、この順に並べ直す">この順に並べ直す</button>
       </div>
       <div id="mediaList"></div>
-      <div id="drop">ここ（またはどこでも）に<br>映像・音声ファイルをドロップ</div>
+      <div id="drop">ここ（またはどこでも）に<br>映像・音声・画像ファイルをドロップ</div>
     </div>
     <div id="paneOrder" style="display:none">
       <div class="note" id="orderNote"></div>
@@ -240,7 +243,6 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
     <div id="stage"><canvas id="cv" width="960" height="540"></canvas>
       <div id="emptyMsg">映像ファイルを読み込むと、読み込んだ順につながります。<br>音声ファイルは再生位置に置かれます。</div>
       <div id="cropMsg">切り抜き：残したい範囲をドラッグ。終わったら右の「決定」</div>
-      <div id="boxMsg" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #b08ae0;color:#e2d3ff;padding:4px 12px;border-radius:5px;font-size:12px;display:none">小窓：中をドラッグで移動、角をドラッグで大きさ。終わったら右の「決定」</div>
     </div>
     <div id="transport">
       <button id="bHome" title="先頭へ (Home)">⏮</button>
@@ -278,11 +280,11 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
     <button id="zFit" title="全体を表示">全体</button>
   </div>
   <div id="tlbody">
-    <div id="tlabels"><div id="lbO">VTR<br>(映像2)</div><div id="lbV">映像</div><div id="lbA">音声<br>(差し替え)</div></div>
+    <div id="tlabels"><div id="lbG">画像<br>(重ね)</div><div id="lbO">VTR<br>(映像2)</div><div id="lbV">映像</div><div id="lbA">音声<br>(差し替え)</div></div>
     <div id="tlwrap"><div id="tlinner">
       <canvas id="ruler"></canvas>
-      <div class="trackbg" id="bgO"></div><div class="trackbg" id="bgV"></div><div class="trackbg" id="bgA"></div>
-      <div id="oTrack"></div><div id="vTrack"></div><div id="aTrack"></div>
+      <div class="trackbg" id="bgG"></div><div class="trackbg" id="bgO"></div><div class="trackbg" id="bgV"></div><div class="trackbg" id="bgA"></div>
+      <div id="gTrack"></div><div id="oTrack"></div><div id="vTrack"></div><div id="aTrack"></div>
       <div id="markRange"></div><div id="insMark"></div><div id="snapLine"></div>
       <div id="playhead" title="つかんでドラッグ：映像と音を追いかけながら位置を探す（スクラブ）"><div class="grab"></div></div>
     </div></div>
@@ -312,7 +314,7 @@ const $ = s => document.querySelector(s);
 const SR = 48000;                       // 書き出しの音声サンプリング周波数
 const VTS = 90000;                      // 書き出しの映像タイムスケール
 const FPS = {'23.976':[24000,1001],'24':[24,1],'25':[25,1],'29.97':[30000,1001],'30':[30,1],'50':[50,1],'59.94':[60000,1001],'60':[60,1]};
-const TRACK = {rulerH:22, oTop:26, oH:54, vTop:84, vH:84, aTop:172, aH:64};
+const TRACK = {rulerH:22, gTop:26, gH:40, oTop:68, oH:52, vTop:122, vH:84, aTop:208, aH:64};
 const NOCROP = {l:0, t:0, r:0, b:0};
 
 const S = {
@@ -320,6 +322,7 @@ const S = {
   t: 0, playing: false, pps: 40, markIn: null, markOut: null,
   out: {res:'ref', fps:'ref', fit:'blur', q:0.12, lufs:-24, norm:true},
   sortMode: 'name',
+  gfx: [], gfxEdit: null, lastGfx: {box:{x:0.76, y:0.04, w:0.2}, fade:0.3, opacity:1},
   overs: [], boxEdit: null, lastOver: {mode:'wipe', box:{x:0.63, y:0.6, w:0.34}, border:true, trans:0.5},
 };
 let uid = 1;
@@ -369,7 +372,7 @@ function layout(){
   return S.clips.map(c => { const d = clipDur(c); const o = {c, start:t, end:t+d}; t += d; return o; });
 }
 function videoEnd(){ let t=0; for(const c of S.clips) t += clipDur(c); return t; }
-function overEnd(){ let t=0; for(const v of S.overs) t = Math.max(t, v.start + (v.out-v.in)); return t; }
+function overEnd(){ let t=0; for(const v of [...S.overs, ...S.gfx]) t = Math.max(t, v.start + (v.out-v.in)); return t; }
 function audioEnd(){ let t=0; for(const a of S.audios) t = Math.max(t, a.start + (a.out-a.in)); return t; }
 function totalDur(){ return Math.max(videoEnd(), audioEnd(), overEnd()); }
 function clipAt(t, L = layout()){
@@ -395,15 +398,15 @@ function outSize(){
 
 /* ---------- 元に戻す ---------- */
 const undoS = [], redoS = [];
-const snap = () => JSON.stringify({c:S.clips, a:S.audios, o:S.overs, r:S.refId});
-function restore(s){ const o = JSON.parse(s); S.clips = o.c; S.audios = o.a; S.overs = o.o || []; S.refId = o.r ?? null; if (S.boxEdit && !S.overs.some(v => v.id === S.boxEdit)) S.boxEdit = null; if (S.sel && !findSel()) S.sel = null; if (S.cropEdit && !S.clips.some(c => c.id === S.cropEdit)) S.cropEdit = null; }
+const snap = () => JSON.stringify({c:S.clips, a:S.audios, o:S.overs, g:S.gfx, r:S.refId});
+function restore(s){ const o = JSON.parse(s); S.clips = o.c; S.audios = o.a; S.overs = o.o || []; S.gfx = o.g || []; S.refId = o.r ?? null; if (S.gfxEdit && !S.gfx.some(x => x.id === S.gfxEdit)) S.gfxEdit = null; if (S.boxEdit && !S.overs.some(v => v.id === S.boxEdit)) S.boxEdit = null; if (S.sel && !findSel()) S.sel = null; if (S.cropEdit && !S.clips.some(c => c.id === S.cropEdit)) S.cropEdit = null; }
 function pushUndo(before){ if (before !== snap()){ undoS.push(before); if (undoS.length > 300) undoS.shift(); redoS.length = 0; scheduleSave(); } }
 function edit(fn){ const b = snap(); fn(); if (S.refId != null && !S.clips.some(c => c.id === S.refId)) S.refId = null; pushUndo(b); S.t = clamp(S.t, 0, totalDur()); render(); }
 function undo(){ if(!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); scheduleSave(); }
 function redo(){ if(!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); S.t = clamp(S.t,0,totalDur()); render(); scheduleSave(); }
 function findSel(){
   if (!S.sel) return null;
-  return S.sel.type === 'clip' ? S.clips.find(c => c.id === S.sel.id) : S.sel.type === 'over' ? S.overs.find(v => v.id === S.sel.id) : S.audios.find(a => a.id === S.sel.id);
+  return S.sel.type === 'clip' ? S.clips.find(c => c.id === S.sel.id) : S.sel.type === 'gfx' ? S.gfx.find(x => x.id === S.sel.id) : S.sel.type === 'over' ? S.overs.find(v => v.id === S.sel.id) : S.audios.find(a => a.id === S.sel.id);
 }
 
 /* ---------- 音声トラックを映像と一緒に詰める ---------- */
@@ -411,6 +414,7 @@ function rippleAudio(at, delta){
   if (!$('#link').checked || Math.abs(delta) < 1e-6) return;
   S.audios = rippleList(S.audios, at, delta);
   S.overs = rippleList(S.overs, at, delta);
+  S.gfx = rippleList(S.gfx, at, delta);
 }
 function rippleList(list, at, delta){
   const res = [];
@@ -438,11 +442,11 @@ function rippleList(list, at, delta){
 }
 function shiftAudioAfter(at, delta){
   if (!$('#link').checked || Math.abs(delta) < 1e-6) return;
-  for (const x of [...S.audios, ...S.overs]) if (x.start >= at - 1e-6) x.start = Math.max(0, x.start + delta);
+  for (const x of [...S.audios, ...S.overs, ...S.gfx]) if (x.start >= at - 1e-6) x.start = Math.max(0, x.start + delta);
 }
 
 /* ---------- 編集操作 ---------- */
-function newClip(m){ return {id:uid++, mediaId:m.id, in:0, out:m.duration, speed:1, mute:false, gain:1, fit:null, rot:0, crop:null, keepPitch:true, interp:false}; }
+function newClip(m){ return {id:uid++, mediaId:m.id, in:0, out:m.kind === 'image' ? IMG_LEN : m.duration, speed:1, mute:false, gain:1, fit:null, rot:0, crop:null, keepPitch:true, interp:false}; }
 function splitClipAt(t){
   const L = layout(); const o = clipAt(t, L);
   if (!o) return false;
@@ -462,9 +466,13 @@ function splitAudioAt(a, t, list = S.audios){
   list.splice(list.indexOf(a) + 1, 0, b);
   return true;
 }
+function newGfx(m, start){
+  const L = S.lastGfx;
+  return {id:uid++, mediaId:m.id, start:Math.max(0, start), in:0, out:IMG_LEN, box:{...L.box}, fade:L.fade, opacity:L.opacity};
+}
 function newOver(m, start){
   const L = S.lastOver;
-  return {id:uid++, mediaId:m.id, start:Math.max(0, start), in:0, out:m.duration, gain:1, fit:null,
+  return {id:uid++, mediaId:m.id, start:Math.max(0, start), in:0, out:m.kind === 'image' ? IMG_LEN : m.duration, gain:1, fit:null,
           mode:L.mode, box:{...L.box}, border:L.border, trans:L.trans, bal:0};
 }
 function deleteRange(a, b){
@@ -482,6 +490,10 @@ function doSplit(){
     edit(() => { if (!splitAudioAt(sel, S.t)) toast('再生位置が音声の上にありません'); });
     return;
   }
+  if (S.sel && S.sel.type === 'gfx' && sel){
+    edit(() => { if (!splitAudioAt(sel, S.t, S.gfx)) toast('再生位置が画像の上にありません'); });
+    return;
+  }
   if (S.sel && S.sel.type === 'over' && sel){
     edit(() => { if (!splitAudioAt(sel, S.t, S.overs)) toast('再生位置が VTR の上にありません'); });
     return;
@@ -495,6 +507,8 @@ function doDelete(){
   const sel = findSel(); if (!sel) { toast('削除するものをタイムラインで選んでください'); return; }
   if (S.sel.type === 'audio'){
     edit(() => { S.audios = S.audios.filter(a => a !== sel); S.sel = null; });
+  } else if (S.sel.type === 'gfx'){
+    edit(() => { S.gfx = S.gfx.filter(x => x !== sel); S.sel = null; if (S.gfxEdit === sel.id) S.gfxEdit = null; });
   } else if (S.sel.type === 'over'){
     edit(() => { S.overs = S.overs.filter(v => v !== sel); S.sel = null; if (S.boxEdit === sel.id) S.boxEdit = null; });
   } else {
@@ -733,13 +747,25 @@ async function decoderOK(dm){
 }
 
 /* ---------- 素材の読み込み ---------- */
-const VEXT = /\.(mp4|m4v|mov|webm|mkv|ogv)$/i, AEXT = /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|weba)$/i;
+const VEXT = /\.(mp4|m4v|mov|webm|mkv|ogv)$/i, AEXT = /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|weba)$/i, IEXT = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+const IMG_DUR = 3600, IMG_LEN = 5;      // 画像は「最長 1 時間の、同じ絵が続く映像」として扱う。置いたときは 5 秒
 function guessKind(f){
+  if (f.type.startsWith('image/') || IEXT.test(f.name)) return 'image';
   if (f.type.startsWith('video/') || VEXT.test(f.name)) return 'video';
   if (f.type.startsWith('audio/') || AEXT.test(f.name)) return 'audio';
   return null;
 }
 async function probe(m){
+  if (m.kind === 'image'){
+    let bmp = await createImageBitmap(m.file);
+    const big = Math.max(bmp.width, bmp.height);
+    if (big > 3840){ const k = 3840 / big; const b2 = await createImageBitmap(m.file, {resizeWidth: Math.round(bmp.width*k), resizeHeight: Math.round(bmp.height*k), resizeQuality:'high'}); bmp.close(); bmp = b2; }
+    m.bmp = bmp; m.w = bmp.width; m.h = bmp.height; m.duration = IMG_DUR; m.noAudio = true; m.read = {direct:true};
+    const c = document.createElement('canvas'), k = 54 / m.h; c.width = Math.max(1, Math.round(m.w*k)); c.height = 54;
+    const g = c.getContext('2d'); g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    m.thumb = c.toDataURL('image/jpeg', .7);
+    return;
+  }
   const el = document.createElement(m.kind === 'video' ? 'video' : 'audio');
   el.preload = 'auto'; el.muted = true; el.src = m.url;
   await once(el, 'loadedmetadata');
@@ -766,10 +792,10 @@ async function importFiles(files, opts = {}){
   const added = [];
   for (const f of files){
     const kind = guessKind(f);
-    if (!kind){ toast(`${f.name}：映像・音声のファイルではないようです`); continue; }
+    if (!kind){ toast(`${f.name}：映像・音声・画像のファイルではないようです`); continue; }
     const m = {id:uid++, kind, file:f, name:f.name, url:URL.createObjectURL(f), duration:0, w:0, h:0, thumb:null, peaks:null, buf:null, noAudio:false, fps:null};
     try { await probe(m); }
-    catch(e){ toast(`${f.name}：読み込めません（このブラウザで再生できない形式かもしれません）`, 5000); URL.revokeObjectURL(m.url); continue; }
+    catch(e){ toast(`${f.name}：読み込めません（このブラウザで${kind === 'image' ? '開けない画像' : '再生できない形式'}かもしれません）`, 5000); URL.revokeObjectURL(m.url); continue; }
     if (!(m.duration > 0)){ toast(`${f.name}：長さが分かりません`); continue; }
     S.media.push(m); added.push(m);
   }
@@ -779,11 +805,12 @@ async function importFiles(files, opts = {}){
   edit(() => {
     for (const m of added){
       if (m.kind === 'video') S.clips.push(newClip(m));
-      else S.audios.push({id:uid++, mediaId:m.id, start:S.t, in:0, out:m.duration, gain:1});
+      else if (m.kind === 'audio') S.audios.push({id:uid++, mediaId:m.id, start:S.t, in:0, out:m.duration, gain:1});
     }
   });
-  const nv = added.filter(m => m.kind==='video').length, na = added.length - nv;
+  const nv = added.filter(m => m.kind==='video').length, ni = added.filter(m => m.kind === 'image').length, na = added.length - nv - ni;
   const msg = [];
+  if (ni) msg.push(`画像 ${ni} 枚を素材リストに入れました（マウスを乗せて ＋ で映像の段、▣ で VTR の段、◫ で重ねる段へ）`);
   if (nv) msg.push(`映像 ${nv} 本を最後につなぎました`);
   if (na) msg.push(`音声 ${na} 本を再生位置に置きました（映像の元の音声を消すときは「映像の音声を全部オフ」）`);
   if (!workDir && !hintedFolder){ msg.push('続きをあとでやるなら、上の「フォルダに保存」で動画ごとフォルダに残せます'); hintedFolder = true; }
@@ -796,7 +823,7 @@ async function importFiles(files, opts = {}){
 
 /* ---------- 音声のデコードと波形 ---------- */
 const decodeQ = []; let decoding = false;
-function queueDecode(m){ decodeQ.push(m); if (!decoding) runDecode(); }
+function queueDecode(m){ if (m.kind === 'image') return; decodeQ.push(m); if (!decoding) runDecode(); }
 async function runDecode(){
   decoding = true;
   while (decodeQ.length){
@@ -1026,6 +1053,24 @@ function drawScene(g, W, H, base, over, v, a){
 function balGains(v){ const b = clamp(v.bal || 0, -1, 1), g = x => x >= 0.999 ? 0 : fromDb(-36 * x); return {studio: b > 0 ? g(b) : 1, vtr: b < 0 ? g(-b) : 1}; }
 function studioDuck(t){ const v = overAt(t); if (!v) return 1; const a = overAmt(v, t); return 1 + (balGains(v).studio - 1) * a; }
 
+function gfxRect(x, W, H){ const m = media(x.mediaId), b = x.box, w = b.w * W, h = w * m.h / m.w; return {x: b.x * W, y: b.y * H, w, h}; }
+function gfxAlpha(x, t){
+  const len = x.out - x.in, f = Math.max(0, Math.min(x.fade ?? 0.3, len / 2));
+  const a = f <= 1e-3 ? 1 : easeIO(clamp(Math.min((t - x.start) / f, (x.start + len - t) / f), 0, 1));
+  return a * (x.opacity ?? 1);
+}
+function gfxActive(t){ return S.gfx.filter(x => t >= x.start - 1e-6 && t < x.start + (x.out - x.in) - 1e-6); }
+function drawGfx(g, W, H, t, force){
+  const list = gfxActive(t);
+  if (force && !list.includes(force)) list.push(force);
+  for (const x of list){
+    const m = media(x.mediaId); if (!m || !m.bmp) continue;
+    const a = x === force ? (x.opacity ?? 1) : gfxAlpha(x, t); if (a <= 0.001) continue;
+    const r = gfxRect(x, W, H);
+    g.save(); g.globalAlpha = a; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m.bmp, r.x, r.y, r.w, r.h); g.restore();
+  }
+}
+
 /* ---------- 描画: 素材リスト ---------- */
 /* ---------- 名前の途中を省略して、末尾を残す ---------- */
 const FONT12 = '12px system-ui,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif', FONT11 = '11px system-ui,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif';
@@ -1080,15 +1125,20 @@ function renderBin(){
     const fpsTxt = m.fps ? `・${(Math.round(m.fps*100)/100)}fps` : '';
     const pxTxt = `<span class="pxp" data-mid="${m.id}">${pxLabel(m)}</span>`;
     const rd = m.kind === 'video' && m.read && !m.read.direct ? `・<span style="color:var(--warn)" title="${esc(m.read.why)}。書き出しは再生しながらになるので、ほぼ実時間かかります">再生読み</span>` : '';
-    const sub = (m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + rd + pxTxt;
+    const sub = (m.kind === 'image' ? `画像・${m.w}×${m.h}` : m.kind === 'video' ? `${secStr(m.duration)}・${m.w}×${m.h}${fpsTxt}${m.noAudio?'・音声なし':ml}` : `音声・${secStr(m.duration)}${ml}`) + rd + pxTxt;
     d.innerHTML = `<div class="th" style="${m.thumb?`background-image:url(${m.thumb})`:''}">${m.kind==='audio'?'♪':''}</div>
       <div class="info"><div class="nm">${esc(fitName(m.name, nameW, FONT12))}</div><div class="sub">${sub}</div></div>
-      <div class="btns"><button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':'再生位置に置く'}">＋</button></div>`;
+      <div class="btns"><button class="add" title="${m.kind==='video'?'タイムラインの最後に追加':m.kind==='image'?'映像の段の最後に、画像のクリップ（5 秒）として追加':'再生位置に置く'}">＋</button></div>`;
     d.querySelector('.add').onclick = () => edit(() => {
-      if (m.kind === 'video') S.clips.push(newClip(m));
+      if (m.kind === 'video' || m.kind === 'image') S.clips.push(newClip(m));
       else S.audios.push({id:uid++, mediaId:m.id, start:S.t, in:0, out:m.duration, gain:1});
     });
-    if (m.kind === 'video'){                             // VTR（映像2）として再生位置に置く
+    if (m.kind === 'image'){                             // 重ねる段に置く
+      const gb = document.createElement('button'); gb.className = 'add'; gb.textContent = '◫'; gb.title = '画像（重ね）の段の再生位置に置く（ロゴ・テロップ画像など）';
+      gb.onclick = () => edit(() => { const x = newGfx(m, S.t); S.gfx.push(x); S.sel = {type:'gfx', id:x.id}; });
+      d.querySelector('.btns').insertBefore(gb, d.querySelector('.add'));
+    }
+    if (m.kind === 'video' || m.kind === 'image'){       // VTR（映像2）として再生位置に置く
       const vb = document.createElement('button'); vb.className = 'add'; vb.textContent = '▣'; vb.title = 'VTR（映像2）として、再生位置に置く（ワイプ・2画面用）';
       vb.onclick = () => edit(() => { const v = newOver(m, S.t); S.overs.push(v); S.sel = {type:'over', id:v.id}; });
       d.querySelector('.btns').insertBefore(vb, d.querySelector('.add'));
@@ -1179,6 +1229,8 @@ function renderTL(){
   const L = layout(), pps = S.pps, ref = refClip();
   const W = Math.max(tlwrap.clientWidth, (totalDur() + 10) * pps);
   tlinner.style.width = W + 'px';
+  Object.assign($('#bgG').style, {top:TRACK.gTop+'px', height:TRACK.gH+'px'});
+  Object.assign($('#lbG').style, {top:TRACK.gTop+'px', height:TRACK.gH+'px'});
   Object.assign($('#bgO').style, {top:TRACK.oTop+'px', height:TRACK.oH+'px'});
   Object.assign($('#lbO').style, {top:TRACK.oTop+'px', height:TRACK.oH+'px'});
   Object.assign($('#bgV').style, {top:TRACK.vTop+'px', height:TRACK.vH+'px'});
@@ -1200,6 +1252,7 @@ function renderTL(){
     if (c.rot) b.push(`<span class="badge">↻${c.rot}°</span>`);
     if (hasCrop(c)) b.push('<span class="badge">切抜</span>');
     if (c.mute) b.push('<span class="badge mute">音声オフ</span>');
+    else if (m.kind === 'image') b.push('<span class="badge">画像</span>');
     else if (m.noAudio) b.push('<span class="badge">音声なし</span>');
     const cdb = toDb(c.gain), gtxt = !c.mute && Math.abs(cdb) > 0.05 ? `　${cdb>0?'+':''}${cdb.toFixed(1)}dB` : '';
     measG.font = FONT11;
@@ -1212,6 +1265,18 @@ function renderTL(){
       d.insertBefore(cv, d.querySelector('.badges'));
     }
     vt.appendChild(d);
+  }
+  const gt = $('#gTrack'); gt.innerHTML = '';
+  for (const x of S.gfx){
+    const m = media(x.mediaId); if (!m) continue;
+    const d = document.createElement('div');
+    d.className = 'gclip' + (S.sel && S.sel.type === 'gfx' && S.sel.id === x.id ? ' sel' : '');
+    d.dataset.id = x.id;
+    const wpx = (x.out - x.in) * pps;
+    Object.assign(d.style, {left:(x.start*pps)+'px', width:Math.max(2,wpx)+'px', top:(TRACK.gTop+2)+'px', height:(TRACK.gH-4)+'px'});
+    d.title = '画像（重ね）：' + m.name;
+    d.innerHTML = `<div class="thumbs" style="${m.thumb?`background-image:url(${m.thumb})`:''}"></div><div class="nm">${wpx > 40 ? esc(fitName(m.name, wpx - 14, FONT11)) : ''}</div><div class="h l"></div><div class="h r"></div>`;
+    gt.appendChild(d);
   }
   const ot = $('#oTrack'); ot.innerHTML = '';
   const MODE = {wipe:'ワイプ', rwipe:'逆ワイプ', split:'2画面'};
@@ -1321,19 +1386,22 @@ function renderInsp(){
   const m = media(sel.mediaId);
   if (S.sel.type === 'clip') renderClipInsp(el, sel, m);
   else if (S.sel.type === 'over') renderOverInsp(el, sel, m);
+  else if (S.sel.type === 'gfx') renderGfxInsp(el, sel, m);
   else renderAudioInsp(el, sel, m);
 }
 function renderClipInsp(el, c, m){
   const o = layout().find(o => o.c === c), isRef = refClip() === c;
   const k = c.crop || NOCROP, px = v => Math.round(v);
   const [ew, eh] = effDims(c);
-  el.innerHTML = `<h2>映像クリップ</h2>
+  const isImg = m.kind === 'image', hideV = isImg ? ' style="display:none"' : '';
+  el.innerHTML = `<h2>${isImg ? '画像クリップ' : '映像クリップ'}</h2>
     <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div>
-      <div class="note">${m.w}×${m.h}${m.fps?`・${Math.round(m.fps*100)/100}fps`:''}・素材の長さ ${secStr(m.duration)}</div></div>
-    <div class="row"><div class="k">素材のどこを使うか（秒）</div>
+      <div class="note">${isImg ? `画像・${m.w}×${m.h}` : `${m.w}×${m.h}${m.fps?`・${Math.round(m.fps*100)/100}fps`:''}・素材の長さ ${secStr(m.duration)}`}</div></div>
+    ${isImg ? `<div class="row"><div class="k">出す長さ（秒）</div><div class="inl"><input type="number" id="iLen" step="0.1" min="0.1" value="${(c.out - c.in).toFixed(2)}"><span class="note">端のドラッグでも変えられます</span></div></div>` : ''}
+    <div class="row"${hideV}><div class="k">素材のどこを使うか（秒）</div>
       <div class="inl"><input type="number" id="iIn" step="0.01" min="0" value="${c.in.toFixed(3)}"> 〜 <input type="number" id="iOut" step="0.01" value="${c.out.toFixed(3)}"></div>
       <div class="note">タイムライン上：${tc(o.start)} 〜 ${tc(o.end)}（${secStr(o.end-o.start)}）</div></div>
-    <div class="row"><div class="k">再生速度</div>
+    <div class="row"${hideV}><div class="k">再生速度</div>
       <div class="inl"><input type="number" id="iSpeed" step="0.05" min="0.1" max="8" value="${+c.speed.toFixed(4)}"> 倍</div>
       <div class="inl presets" style="margin-top:5px">${[0.25,0.5,0.75,1,1.25,1.5,2,3].map(v=>`<button data-sp="${v}" class="${v===c.speed?'on':''}">${v}</button>`).join('')}</div>
       <div class="inl presets" style="margin-top:5px"><span class="note">長さを指定：</span><input type="text" id="iFitLen" placeholder="例 15 や 0:30" style="width:90px"><button id="bFitLen">合わせる</button></div>
@@ -1342,7 +1410,7 @@ function renderClipInsp(el, c, m){
         <label><input type="radio" name="pitch" value="tape" ${c.keepPitch===false?'checked':''}> 速度に合わせて変わる</label></div>
       ${c.speed < 1 ? `<div class="inl" style="margin-top:6px"><label title="コマの間を動きから計算して埋め、なめらかなスローにします（書き出しに時間がかかります）"><input type="checkbox" id="iInterp" ${c.interp?'checked':''}> スーパースロー（コマの間を補間）</label></div>
         <div class="inl" style="margin-top:5px"><button id="bInterpChk" ${c.interp?'':'disabled'}>補間して確認</button><span class="note">このクリップだけ仕上げて見る</span></div>` : ''}</div>
-    <div class="row"><div class="k">元の音声</div>
+    <div class="row"${hideV}><div class="k">元の音声</div>
       ${m.noAudio ? '<div class="note">この素材には音声がありません</div>' : `
       <div class="inl"><label><input type="checkbox" id="iUse" ${c.mute?'':'checked'}> 使う</label></div>
       <div class="inl" style="margin-top:4px"><input type="range" id="iGain" min="-30" max="20" step="0.5" value="${toDb(c.gain).toFixed(1)}" style="flex:1" ${c.mute?'disabled':''}><span id="gainV" style="width:52px;text-align:right">${toDb(c.gain).toFixed(1)} dB</span></div>
@@ -1362,6 +1430,7 @@ function renderClipInsp(el, c, m){
     <hr>${m.noAudio ? '' : `<div class="row"><button id="bDetach" ${c.mute ? 'disabled' : ''} title="このクリップの音声を、同じ位置で下の音声の段に出します。ドラッグで別の映像の下へ動かせます">音声を切り離す</button>${c.mute ? '<span class="note">（元の音声がオフです）</span>' : ''}</div>`}
     <div class="inl" style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除して詰める</button></div>`;
   $('#iFit').value = c.fit || '';
+  if ($('#iLen')) $('#iLen').onchange = e => { const v = clamp(+e.target.value, 0.1, IMG_DUR); trimClip(c, 'r', c.in + v); };
   $('#iIn').onchange = e => { const v = clamp(+e.target.value, 0, c.out - 0.02); trimClip(c, 'l', v); };
   $('#iOut').onchange = e => { const v = clamp(+e.target.value, c.in + 0.02, m.duration); trimClip(c, 'r', v); };
   $('#iSpeed').onchange = e => setSpeed(c, e.target.value);
@@ -1418,11 +1487,11 @@ function balText(v){
 function renderOverInsp(el, v, m){
   const b = v.box || S.lastOver.box;
   el.innerHTML = `<h2>VTR（映像2）</h2>
-    <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">${m.w}×${m.h}・素材の長さ ${secStr(m.duration)}</div></div>
+    <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">${m.kind === 'image' ? `画像・${m.w}×${m.h}・長さ ${secStr(v.out - v.in)}（端のドラッグで変える）` : `${m.w}×${m.h}・素材の長さ ${secStr(m.duration)}`}</div></div>
     <div class="row"><div class="k">見せ方</div>
       <select id="oMode"><option value="wipe">ワイプ（VTR を全面・映像1 を小窓）</option><option value="rwipe">逆ワイプ（映像1 を全面・VTR を小窓）</option><option value="split">2画面（左右に並べる）</option></select></div>
     <div class="row" id="oBoxRow"><div class="k">小窓</div>
-      <div class="inl" style="margin-bottom:5px">${S.boxEdit === v.id ? '<button id="oBoxDone" class="pri">決定</button>' : '<button id="oBoxEdit">プレビューで動かす</button>'}</div>
+      <div class="inl" style="margin-bottom:5px">${S.boxEdit === v.id ? '<button id="oBoxDone" class="pri">決定</button><span class="note">小窓の中をドラッグで移動、角で大きさ</span>' : '<button id="oBoxEdit">プレビューで動かす</button>'}</div>
       <div class="inl presets" style="margin-bottom:5px"><button data-c="rb">右下</button><button data-c="lb">左下</button><button data-c="rt">右上</button><button data-c="lt">左上</button></div>
       <div class="inl"><span class="note">大きさ</span><input type="range" id="oSize" min="10" max="70" step="1" value="${Math.round(b.w*100)}" style="flex:1"><span id="oSizeV" style="width:40px;text-align:right">${Math.round(b.w*100)}%</span></div>
       <div class="inl" style="margin-top:4px"><span class="note">左から</span><input type="number" id="oX" min="0" max="100" step="1" value="${Math.round(b.x*100)}" style="width:52px"><span class="note">% 上から</span><input type="number" id="oY" min="0" max="100" step="1" value="${Math.round(b.y*100)}" style="width:52px"><span class="note">%</span></div>
@@ -1479,6 +1548,46 @@ function renderOverInsp(el, v, m){
   $('#oOut').onchange = e => edit(() => { v.out = clamp(+e.target.value, v.in + 0.05, m.duration); });
   $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
 }
+function renderGfxInsp(el, x, m){
+  const b = x.box;
+  el.innerHTML = `<h2>画像（重ね）</h2>
+    <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">画像・${m.w}×${m.h}</div></div>
+    <div class="row"><div class="k">位置と大きさ</div>
+      <div class="inl" style="margin-bottom:5px">${S.gfxEdit === x.id ? '<button id="gEditDone" class="pri">決定</button><span class="note">画像の中をドラッグで移動、角で大きさ</span>' : '<button id="gEdit">プレビューで動かす</button>'}</div>
+      <div class="inl presets" style="margin-bottom:5px"><button data-c="rt">右上</button><button data-c="lt">左上</button><button data-c="rb">右下</button><button data-c="lb">左下</button><button data-c="c">真ん中</button></div>
+      <div class="inl"><span class="note">大きさ</span><input type="range" id="gSize" min="3" max="100" step="1" value="${Math.round(b.w*100)}" style="flex:1"><span id="gSizeV" style="width:40px;text-align:right">${Math.round(b.w*100)}%</span></div>
+      <div class="inl" style="margin-top:4px"><span class="note">左から</span><input type="number" id="gX" step="1" value="${Math.round(b.x*100)}" style="width:52px"><span class="note">% 上から</span><input type="number" id="gY" step="1" value="${Math.round(b.y*100)}" style="width:52px"><span class="note">%</span></div></div>
+    <div class="row"><div class="k">ふわっと出し入れ</div>
+      <div class="inl"><input type="range" id="gFade" min="0" max="1.5" step="0.1" value="${x.fade ?? 0.3}" style="flex:1"><span id="gFadeV" style="width:52px;text-align:right">${(x.fade ?? 0.3).toFixed(1)} 秒</span></div>
+      <div class="note">0 にするとパッと出て、パッと消えます</div></div>
+    <div class="row"><div class="k">濃さ（不透明度）</div>
+      <div class="inl"><input type="range" id="gOp" min="10" max="100" step="5" value="${Math.round((x.opacity ?? 1)*100)}" style="flex:1"><span id="gOpV" style="width:52px;text-align:right">${Math.round((x.opacity ?? 1)*100)}%</span></div></div>
+    <div class="row"><div class="k">置く位置と長さ（秒）</div>
+      <div class="inl"><span class="note">始まり</span><input type="number" id="gStart" step="0.01" min="0" value="${x.start.toFixed(2)}" style="width:80px"><button id="gToPh">再生位置へ</button></div>
+      <div class="inl" style="margin-top:4px"><span class="note">長さ</span><input type="number" id="gLen" step="0.1" min="0.1" value="${(x.out - x.in).toFixed(2)}" style="width:80px"><span class="note">端のドラッグでも変えられます</span></div></div>
+    <div class="note">透明な部分のある PNG は、背景が透けて重なります。いちばん上に重なります。</div>
+    <hr><div style="display:flex;gap:6px"><button id="bS2">再生位置で分割</button><button id="bD2">削除</button></div>`;
+  const setBox = nb => edit(() => { x.box = {...x.box, ...nb}; S.lastGfx.box = {...x.box}; });
+  if ($('#gEdit')) $('#gEdit').onclick = () => startGfxEdit(x);
+  if ($('#gEditDone')) $('#gEditDone').onclick = () => { S.gfxEdit = null; render(); };
+  el.querySelectorAll('[data-c]').forEach(bt => bt.onclick = () => {
+    const [W, H] = outSize(), w = x.box.w, h = w * W * (m.h / m.w) / H, mx = 0.03, my = 0.03 * W / H;
+    const pos = {rt:[1-w-mx, my], lt:[mx, my], rb:[1-w-mx, 1-h-my], lb:[mx, 1-h-my], c:[(1-w)/2, (1-h)/2]}[bt.dataset.c];
+    setBox({x:pos[0], y:pos[1]});
+  });
+  $('#gSize').oninput = e => { $('#gSizeV').textContent = e.target.value + '%'; };
+  $('#gSize').onchange = e => { const [W, H] = outSize(), w = +e.target.value / 100, ar = W * (m.h / m.w) / H, cx0 = x.box.x + x.box.w/2, cy0 = x.box.y + x.box.w*ar/2; setBox({w, x: cx0 - w/2, y: cy0 - w*ar/2}); };
+  $('#gX').onchange = e => setBox({x: +e.target.value / 100});
+  $('#gY').onchange = e => setBox({y: +e.target.value / 100});
+  $('#gFade').oninput = e => { $('#gFadeV').textContent = (+e.target.value).toFixed(1) + ' 秒'; };
+  $('#gFade').onchange = e => edit(() => { x.fade = +e.target.value; S.lastGfx.fade = x.fade; });
+  $('#gOp').oninput = e => { $('#gOpV').textContent = e.target.value + '%'; };
+  $('#gOp').onchange = e => edit(() => { x.opacity = +e.target.value / 100; S.lastGfx.opacity = x.opacity; });
+  $('#gStart').onchange = e => edit(() => { x.start = Math.max(0, +e.target.value); });
+  $('#gToPh').onclick = () => edit(() => { x.start = S.t; });
+  $('#gLen').onchange = e => edit(() => { x.out = x.in + clamp(+e.target.value, 0.1, IMG_DUR); });
+  $('#bS2').onclick = doSplit; $('#bD2').onclick = doDelete;
+}
 function renderAudioInsp(el, a, m){
   el.innerHTML = `<h2>${m.kind === 'video' ? '差し替え音声（映像から）' : '差し替え音声'}</h2>
     <div class="row"><div class="nm" style="word-break:break-all">${esc(m.name)}</div><div class="note">素材の長さ ${secStr(m.duration)}</div></div>
@@ -1525,8 +1634,7 @@ function render(){
   const anyOn = S.clips.some(c => !c.mute);
   $('#bMuteAll').textContent = anyOn ? '映像の音声を全部オフ' : '映像の音声を全部オン';
   $('#cv').classList.toggle('crop', !!S.cropEdit);
-  $('#cv').classList.toggle('box', !!S.boxEdit);
-  $('#boxMsg').style.display = S.boxEdit ? 'block' : 'none';
+  $('#cv').classList.toggle('box', !!S.boxEdit || !!S.gfxEdit);
   $('#cropMsg').style.display = S.cropEdit ? 'block' : 'none';
   const [w, h] = outSize();
   $('#outInfo').textContent = S.clips.length ? `出力 ${w}×${h}・${fpsKey()}fps` : '';
@@ -1538,7 +1646,7 @@ function tAtX(clientX){ return (clientX - tlinner.getBoundingClientRect().left) 
 function snapPoints(excludeAudio){
   const pts = [0, S.t];
   for (const o of layout()){ pts.push(o.start, o.end); }
-  for (const a of [...S.audios, ...S.overs]) if (a !== excludeAudio){ pts.push(a.start, a.start + a.out - a.in); }
+  for (const a of [...S.audios, ...S.overs, ...S.gfx]) if (a !== excludeAudio){ pts.push(a.start, a.start + a.out - a.in); }
   if (S.markIn != null) pts.push(S.markIn); if (S.markOut != null) pts.push(S.markOut);
   return pts;
 }
@@ -1552,7 +1660,7 @@ function showSnap(t){ const s = $('#snapLine'); if (t == null) s.style.display =
 tlinner.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (e.target.closest('#playhead')){ startScrub(e); return; }   // 赤い線をつかんだらスクラブ（クリップの上でも）
-  const clipEl = e.target.closest('.clip'), aEl = e.target.closest('.aclip, .oclip');
+  const clipEl = e.target.closest('.clip'), aEl = e.target.closest('.aclip, .oclip, .gclip');
   const handle = e.target.classList.contains('h') ? (e.target.classList.contains('l') ? 'l' : 'r') : null;
   const x0 = e.clientX, before = snap();
   let moved = false;
@@ -1598,9 +1706,10 @@ tlinner.addEventListener('pointerdown', e => {
     return;
   }
   if (aEl){
-    const isOver = aEl.classList.contains('oclip'), list = isOver ? S.overs : S.audios;
+    const isOver = aEl.classList.contains('oclip'), isGfx = aEl.classList.contains('gclip'), list = isGfx ? S.gfx : isOver ? S.overs : S.audios;
     const a = list.find(a => a.id === +aEl.dataset.id); if (!a) return;
-    S.sel = {type: isOver ? 'over' : 'audio', id:a.id}; stopPlay(); S.cropEdit = null; if (S.boxEdit && S.boxEdit !== a.id) S.boxEdit = null;
+    S.sel = {type: isGfx ? 'gfx' : isOver ? 'over' : 'audio', id:a.id}; stopPlay(); S.cropEdit = null;
+    if (S.boxEdit && S.boxEdit !== a.id) S.boxEdit = null; if (S.gfxEdit && S.gfxEdit !== a.id) S.gfxEdit = null;
     const a0 = {...a}, m = media(a.mediaId), pts = snapPoints(a);
     renderTL(); renderInsp();
     drag(e, ev => {
@@ -1632,7 +1741,7 @@ tlinner.addEventListener('pointerdown', e => {
     });
     return;
   }
-  if (S.sel){ S.sel = null; S.cropEdit = null; S.boxEdit = null; render(); }
+  if (S.sel){ S.sel = null; S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; render(); }
   startScrub(e);
 });
 
@@ -1778,7 +1887,13 @@ tlwrap.addEventListener('drop', e => {
   e.preventDefault(); e.stopPropagation();
   const m = media(+id), t = tAtX(e.clientX);
   const y = e.clientY - tlinner.getBoundingClientRect().top;
-  if (m.kind === 'video' && y >= TRACK.oTop - 4 && y < TRACK.oTop + TRACK.oH){     // VTR（映像2）の段に落とした
+  if (y >= TRACK.gTop - 4 && y < TRACK.gTop + TRACK.gH){                            // 画像（重ね）の段に落とした
+    if (m.kind !== 'image'){ toast('重ねる段に置けるのは画像です'); return; }
+    let st = Math.max(0, t); const sn = snapT(st, snapPoints()); if (sn != null) st = sn;
+    edit(() => { const x = newGfx(m, st); S.gfx.push(x); S.sel = {type:'gfx', id:x.id}; });
+    return;
+  }
+  if ((m.kind === 'video' || m.kind === 'image') && y >= TRACK.oTop - 4 && y < TRACK.oTop + TRACK.oH){     // VTR（映像2）の段に落とした
     let st = Math.max(0, t); const sn = snapT(st, snapPoints()); if (sn != null) st = sn;
     edit(() => { const v = newOver(m, st); S.overs.push(v); S.sel = {type:'over', id:v.id}; });
     return;
@@ -1790,12 +1905,13 @@ tlwrap.addEventListener('drop', e => {
     toast('動画の音声だけを音声の段に置きました（映像は入れていません）');
     return;
   }
+  if (m.kind === 'image' && y >= TRACK.aTop - 4){ toast('画像は音声の段には置けません'); return; }
   edit(() => {
-    if (m.kind === 'video'){
+    if (m.kind === 'video' || m.kind === 'image'){
       const L = layout(); const idx = L.filter(o => (o.start + o.end)/2 < t).length;
       let xs = 0; for (let i = 0; i < idx; i++) xs += L[i].end - L[i].start;
-      S.clips.splice(idx, 0, newClip(m));
-      if (idx < L.length) shiftAudioAfter(xs, m.duration);
+      const nc = newClip(m); S.clips.splice(idx, 0, nc);
+      if (idx < L.length) shiftAudioAfter(xs, nc.out - nc.in);
     } else {
       let st = Math.max(0, t); const s = snapT(st, snapPoints()); if (s != null) st = s;
       S.audios.push({id:uid++, mediaId:m.id, start:st, in:0, out:m.duration, gain:1});
@@ -1824,10 +1940,11 @@ function cropView(c){        // 素材全体（向きを直した状態、回転
   return {k, ox:(cv.width - m.w*k)/2, oy:(cv.height - m.h*k)/2, w:m.w, h:m.h};
 }
 function drawCropEdit(c){
-  const o = clipEls.get(c.id), v = o && o.v, cvw = cv.width, cvh = cv.height;
+  const o = clipEls.get(c.id), v = o && o.v, cvw = cv.width, cvh = cv.height, im = media(c.mediaId);
   cx.fillStyle = '#000'; cx.fillRect(0, 0, cvw, cvh);
   const vw = cropView(c);
-  if (v && v.readyState >= 2) cx.drawImage(v, vw.ox, vw.oy, vw.w*vw.k, vw.h*vw.k);
+  if (im.kind === 'image') cx.drawImage(im.bmp, vw.ox, vw.oy, vw.w*vw.k, vw.h*vw.k);
+  else if (v && v.readyState >= 2) cx.drawImage(v, vw.ox, vw.oy, vw.w*vw.k, vw.h*vw.k);
   const k = c.crop || NOCROP;
   const x0 = vw.ox + k.l*vw.w*vw.k, y0 = vw.oy + k.t*vw.h*vw.k, x1 = vw.ox + (1-k.r)*vw.w*vw.k, y1 = vw.oy + (1-k.b)*vw.h*vw.k;
   cx.fillStyle = 'rgba(0,0,0,.6)';
@@ -1839,6 +1956,33 @@ function drawCropEdit(c){
   cx.fillStyle = '#ffc400';
   for (const [hx, hy] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1],[(x0+x1)/2,y0],[(x0+x1)/2,y1],[x0,(y0+y1)/2],[x1,(y0+y1)/2]]) cx.fillRect(hx-5, hy-5, 10, 10);
 }
+function startGfxEdit(x){
+  stopPlay(); S.cropEdit = null; S.boxEdit = null;
+  if (S.t < x.start || S.t >= x.start + (x.out - x.in)) seekTo(x.start + Math.min(0.5, (x.out - x.in) / 2));
+  S.gfxEdit = x.id; render();
+}
+cv.addEventListener('pointerdown', e => {
+  if (!S.gfxEdit) return;
+  const x = S.gfx.find(x => x.id === S.gfxEdit); if (!x) return;
+  const m = media(x.mediaId), r = cv.getBoundingClientRect(), sx = cv.width / r.width, sy = cv.height / r.height, W = cv.width, H = cv.height;
+  const P = ev => ({x:(ev.clientX - r.left)*sx, y:(ev.clientY - r.top)*sy});
+  const p0 = P(e), b0 = {...x.box}, R = gfxRect(x, W, H), tol = 14*sx, ar = m.h / m.w;
+  const corners = [['lt', R.x, R.y], ['rt', R.x+R.w, R.y], ['lb', R.x, R.y+R.h], ['rb', R.x+R.w, R.y+R.h]];
+  const hit = corners.find(([, cx0, cy0]) => Math.abs(p0.x - cx0) < tol && Math.abs(p0.y - cy0) < tol);
+  const inside = p0.x > R.x && p0.x < R.x + R.w && p0.y > R.y && p0.y < R.y + R.h;
+  if (!hit && !inside) return;
+  const before = snap(); cv.setPointerCapture(e.pointerId);
+  const mv = ev => {
+    const p = P(ev);
+    if (hit){                                   // 反対の角を止めて、画像の縦横比のまま大きさを変える
+      const ax = hit[0][0] === 'l' ? R.x + R.w : R.x, ay = hit[0][1] === 't' ? R.y + R.h : R.y;
+      const w = clamp(Math.max(Math.abs(p.x - ax), Math.abs(p.y - ay) / ar), W * 0.02, W * 2), h = w * ar;
+      x.box = {x: (hit[0][0] === 'l' ? ax - w : ax) / W, y: (hit[0][1] === 't' ? ay - h : ay) / H, w: w / W};
+    } else x.box = {...b0, x: b0.x + (p.x - p0.x) / W, y: b0.y + (p.y - p0.y) / H};
+  };
+  const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); S.lastGfx.box = {...x.box}; pushUndo(before); render(); };
+  cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up);
+});
 function startBoxEdit(v){
   stopPlay(); S.cropEdit = null;
   if (S.t < v.start || S.t >= v.start + (v.out - v.in)) seekTo(v.start + Math.min(1, (v.out - v.in) / 2));
@@ -1948,7 +2092,7 @@ function setVol(o, g){
 function clockNow(){ return actx && actx.state === 'running' ? actx.currentTime : performance.now()/1000; }
 function startPlay(){
   if (!S.clips.length && !S.audios.length) return;
-  if (S.cropEdit || S.boxEdit){ S.cropEdit = null; S.boxEdit = null; render(); }
+  if (S.cropEdit || S.boxEdit || S.gfxEdit){ S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; render(); }
   ensureActx();
   if (S.t >= totalDur() - 1e-3) S.t = 0;
   S.playing = true; playClock0 = clockNow(); playT0 = S.t;
@@ -1968,7 +2112,8 @@ function syncMedia(){
   const L = layout(), cur = clipAt(S.t, L);
   const curId = cur ? cur.c.id : null;
   for (const [id, o] of clipEls) if (id !== curId && !o.v.paused) o.v.pause();
-  if (cur){
+  if (cur && media(cur.c.mediaId).kind === 'image'){ /* 画像は再生するものがない */ }
+  else if (cur){
     const c = cur.c, o = getEl(clipEls, c, 'video'), v = o.v;
     const src = c.in + (S.t - cur.start) * c.speed;
     if (v.playbackRate !== c.speed) v.playbackRate = c.speed;
@@ -1983,7 +2128,7 @@ function syncMedia(){
       if (Math.abs(v.currentTime - src) > 0.004 && !v.seeking && !scrubMoving()) v.currentTime = src + 0.001;
     }
     const i = L.indexOf(cur), nx = L[i+1];
-    if (S.playing && nx && cur.end - S.t < 1.5){
+    if (S.playing && nx && cur.end - S.t < 1.5 && media(nx.c.mediaId).kind !== 'image'){
       const on = getEl(clipEls, nx.c, 'video');
       if (on.v.paused && !on.v.seeking && Math.abs(on.v.currentTime - nx.c.in) > 0.03) on.v.currentTime = nx.c.in;
     }
@@ -2008,6 +2153,7 @@ function syncMedia(){
     const len = v.out - v.in, active = ovNow === v || (S.boxEdit === v.id);
     const near = S.playing && v.start > S.t && v.start - S.t < 1.5;
     if (!active && !near){ const o = overEls.get(v.id); if (o && !o.v.paused) o.v.pause(); continue; }
+    if (media(v.mediaId).kind === 'image') continue;
     const o = getEl(overEls, v, 'video'), el = o.v;
     setVol(o, media(v.mediaId).noAudio ? 0 : v.gain * balGains(v).vtr);
     const src = clamp(v.in + (S.t - v.start), v.in, v.out);
@@ -2029,14 +2175,22 @@ function resizeCanvas(){
 let pxShown = null, pxApprox = false;   // いまプレビューに出している小さいコマ / それが近似か
 const pvBase = document.createElement('canvas'), pvOver = document.createElement('canvas');
 function drawPreview(){
-  if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
+  if (S.cropEdit){ const c = S.clips.find(c => c.id === S.cropEdit); if (c){ if (media(c.mediaId).kind !== 'image') getEl(clipEls, c, 'video'); drawCropEdit(c); return; } }
   const bv = S.boxEdit ? S.overs.find(v => v.id === S.boxEdit) : null;
+  const gv = S.gfxEdit ? S.gfx.find(x => x.id === S.gfxEdit) : null;
   const ov = bv || overAt(S.t), amt = bv ? 1 : ov ? overAmt(ov, S.t) : 0;
-  if (!ov || amt <= 0.001){ drawBase(cx); return; }
+  const hasG = !!gv || gfxActive(S.t).length > 0;
+  if ((!ov || amt <= 0.001) && !hasG){ drawBase(cx); return; }
   for (const c of [pvBase, pvOver]) if (c.width !== cv.width || c.height !== cv.height){ c.width = cv.width; c.height = cv.height; }
   drawBase(pvBase.getContext('2d'));
-  drawOver(pvOver.getContext('2d'), ov);
-  drawScene(cx, cv.width, cv.height, pvBase, pvOver, ov, amt);
+  if (ov && amt > 0.001){ drawOver(pvOver.getContext('2d'), ov); drawScene(cx, cv.width, cv.height, pvBase, pvOver, ov, amt); }
+  else cx.drawImage(pvBase, 0, 0);
+  drawGfx(cx, cv.width, cv.height, S.t, gv);
+  if (gv){                                              // 画像を動かしているときは、枠と角を出す
+    const r = gfxRect(gv, cv.width, cv.height);
+    cx.save(); cx.strokeStyle = '#d2a64a'; cx.lineWidth = 2; cx.setLineDash([6,4]); cx.strokeRect(r.x, r.y, r.w, r.h); cx.setLineDash([]); cx.fillStyle = '#d2a64a';
+    for (const [hx, hy] of [[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]]) cx.fillRect(hx-6, hy-6, 12, 12); cx.restore();
+  }
   if (bv && bv.mode !== 'split'){                       // 小窓を動かしているときは、枠と角を出す
     const r = bv.mode === 'rwipe' || bv.mode === 'wipe' ? boxRect(bv, cv.width, cv.height) : null;
     if (r){ cx.save(); cx.strokeStyle = '#b08ae0'; cx.lineWidth = 2; cx.setLineDash([6,4]); cx.strokeRect(r.x, r.y, r.w, r.h); cx.setLineDash([]); cx.fillStyle = '#b08ae0';
@@ -2044,6 +2198,7 @@ function drawPreview(){
   }
 }
 function drawOver(g, v){
+  { const im = media(v.mediaId); if (im.kind === 'image'){ compose(g, cv.width, cv.height, im.bmp, im.w, im.h, 0, v); return; } }
   const m = media(v.mediaId), o = getEl(overEls, v, 'video'), el = o.v, W = cv.width, H = cv.height;
   const src = clamp(v.in + (S.t - v.start), v.in, v.out), ready = el.readyState >= 2;
   const settled = ready && !el.seeking && Math.abs(el.currentTime - src) < 0.6 / (m.fps || 30);
@@ -2056,6 +2211,7 @@ function drawOver(g, v){
 function drawBase(cx){
   const cur = clipAt(S.t);
   if (!cur){ cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); pxShown = null; return; }
+  { const im = media(cur.c.mediaId); if (im.kind === 'image'){ compose(cx, cv.width, cv.height, im.bmp, im.w, im.h, 0, cur.c); pxShown = null; return; } }
   const c = cur.c, m = media(c.mediaId), o = clipEls.get(c.id), v = o && o.v;
   const ready = v && v.readyState >= 2;
   // 再生中は video 要素をそのまま。まだ出せないときは直前のコマを残す（黒くしない）
@@ -2144,8 +2300,8 @@ window.addEventListener('keydown', e => {
     case 'o': case 'O': $('#bOut').click(); break;
     case 'x': case 'X': doCutRange(); break;
     case 'Delete': case 'Backspace': e.preventDefault(); doDelete(); break;
-    case 'Enter': if (S.cropEdit || S.boxEdit){ S.cropEdit = null; S.boxEdit = null; render(); } break;
-    case 'Escape': S.sel = null; S.cropEdit = null; S.boxEdit = null; S.markIn = S.markOut = null; render(); break;
+    case 'Enter': if (S.cropEdit || S.boxEdit || S.gfxEdit){ S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; render(); } break;
+    case 'Escape': S.sel = null; S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; S.markIn = S.markOut = null; render(); break;
     case '+': case '=': zoom(1.5); break;
     case '-': zoom(1/1.5); break;
     case 'ArrowUp': case 'ArrowDown': {
@@ -2353,6 +2509,7 @@ const PX = {
 // 直接読めるか（読めないときは、その理由）。素材リストと書き出しの画面に出す
 async function readMode(m){
   if (m.read) return m.read;
+  if (m.kind === 'image') return m.read = {direct:true};
   const dm = await demux(m);
   let why = null;
   if (!('VideoDecoder' in window)) why = 'このブラウザは直接の解読に対応していない';
@@ -2364,7 +2521,9 @@ async function readMode(m){
   return m.read;
 }
 function codecName(c){ return /^avc/.test(c) ? 'H.264' : /^(hvc|hev)/.test(c) ? 'H.265' : /^av01/.test(c) ? 'AV1' : /^vp09/.test(c) ? 'VP9' : c; }
+async function* imageFrames(m, a){ yield {t: a, src: m.bmp, sw: m.w, sh: m.h, srcRot: 0, close(){}}; }
 async function openFrames(m, a, b, speed){
+  if (m.kind === 'image') return imageFrames(m, a);
   const dm = await demux(m);
   if (dm && dm.editOK && await decoderOK(dm)) return decodeFrames(m, dm, a, b);
   return playFrames(m, a, b, clamp(speed, 1, 4));
@@ -2675,7 +2834,7 @@ async function exportTimeline(L, opts, report){
   for (const o of L){
     const c = o.c, m = media(c.mediaId), ts = o.start - base, te = o.end - base;
     const dm = opts.preview ? null : await demux(m);
-    const underVtr = !opts.preview && S.overs.some(v => v.start < o.end - 1e-6 && v.start + v.out - v.in > o.start + 1e-6);
+    const underVtr = !opts.preview && [...S.overs, ...S.gfx].some(v => v.start < o.end - 1e-6 && v.start + v.out - v.in > o.start + 1e-6);
     if (!underVtr && copyable(c, dm, CW, CH, outRot)){       // VTR が重なるクリップは、合成するので作り直し
       const P = dm.pres, keys = dm.keysByPres, eps = 1e-3;
       const toEnd = c.out >= dm.endPres - 0.5/(dm.fps||30);
@@ -2836,6 +2995,13 @@ async function exportTimeline(L, opts, report){
               if (ofr) compose(oG, W, H, ofr.src, ofr.sw, ofr.sh, ofr.srcRot, ovx); else { oG.fillStyle = '#000'; oG.fillRect(0, 0, W, H); }
               drawScene(scG, W, H, out, oCv, ovx, am); out = scCv;
             }
+          }
+        }
+        if (!opts.preview && S.gfx.length){                     // 画像（重ね）をいちばん上に
+          const tAbs = base + i / f;
+          if (gfxActive(tAbs).length){
+            if (out !== scCv){ scG.drawImage(out, 0, 0, W, H); out = scCv; }
+            drawGfx(scG, W, H, tAbs);
           }
         }
         const q1 = performance.now(); tm.draw += q1 - qd0;
@@ -3167,13 +3333,13 @@ const kv = {
 function projectData(){
   return {app:'movie-tsunagi', ver:1, saved:new Date().toISOString(), folder: workDir ? workDir.name : null,
     media: S.media.map(m => ({id:m.id, name:m.name, size:m.file.size, lm:m.file.lastModified, kind:m.kind})),
-    clips:S.clips, audios:S.audios, overs:S.overs, lastOver:S.lastOver, refId:S.refId, out:S.out, sortMode:S.sortMode, link:$('#link').checked, t:S.t, pps:S.pps};
+    clips:S.clips, audios:S.audios, overs:S.overs, lastOver:S.lastOver, gfx:S.gfx, lastGfx:S.lastGfx, refId:S.refId, out:S.out, sortMode:S.sortMode, link:$('#link').checked, t:S.t, pps:S.pps};
 }
 function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
 async function saveNow(){
   if (!S.media.length) return;
   const d = projectData(), json = JSON.stringify(d);
-  const key = JSON.stringify([d.media.map(x => x.name), d.clips, d.audios, d.overs, d.lastOver, d.refId, d.out, d.sortMode, d.link]);
+  const key = JSON.stringify([d.media.map(x => x.name), d.clips, d.audios, d.overs, d.lastOver, d.gfx, d.lastGfx, d.refId, d.out, d.sortMode, d.link]);
   if (key === lastSavedKey) return;
   lastSavedKey = key;
   try { localStorage.setItem(BACKUP, json); } catch(e){}
@@ -3195,9 +3361,9 @@ function resetAll(){
   stopPlay();
   for (const o of [...clipEls.values(), ...audEls.values(), ...overEls.values()]){ try { o.v.pause(); o.v.removeAttribute('src'); o.v.load(); } catch(e){} }
   clipEls.clear(); audEls.clear(); overEls.clear();
-  for (const m of S.media){ try { URL.revokeObjectURL(m.url); } catch(e){} if (m.px) m.px.img = []; }
+  for (const m of S.media){ try { URL.revokeObjectURL(m.url); } catch(e){} if (m.px) m.px.img = []; if (m.bmp) try { m.bmp.close(); } catch(e){} }
   PX.queue.length = 0; PX.lru.forEach(b => b.close()); PX.lru.clear();
-  S.media = []; S.clips = []; S.audios = []; S.overs = []; S.boxEdit = null; S.refId = null; S.sel = null; S.cropEdit = null; S.t = 0; S.markIn = S.markOut = null;
+  S.media = []; S.clips = []; S.audios = []; S.overs = []; S.gfx = []; S.gfxEdit = null; S.boxEdit = null; S.refId = null; S.sel = null; S.cropEdit = null; S.t = 0; S.markIn = S.markOut = null;
   undoS.length = 0; redoS.length = 0; lastSavedKey = '';
   render();
 }
@@ -3237,6 +3403,8 @@ async function restoreProject(p, files, fromFolder){
   S.audios = (p.audios || []).filter(a => mid.has(a.mediaId)).map(a => ({...a, id:uid++, mediaId:mid.get(a.mediaId)}));
   S.overs = (p.overs || []).filter(v => mid.has(v.mediaId)).map(v => ({...v, id:uid++, mediaId:mid.get(v.mediaId)}));
   if (p.lastOver) S.lastOver = p.lastOver;
+  S.gfx = (p.gfx || []).filter(x => mid.has(x.mediaId)).map(x => ({...x, id:uid++, mediaId:mid.get(x.mediaId)}));
+  if (p.lastGfx) S.lastGfx = p.lastGfx;
   S.refId = p.refId != null && cid.has(p.refId) ? cid.get(p.refId) : null;
   if (p.out){ Object.assign(S.out, p.out); $('#outRes').value = S.out.res; $('#outFps').value = S.out.fps; $('#outFit').value = S.out.fit; $('#outQ').value = String(S.out.q); $('#outLufs').value = String(S.out.lufs); $('#outNorm').checked = !!S.out.norm; }
   if (p.link != null) $('#link').checked = !!p.link;
