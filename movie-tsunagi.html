@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.18</small></h1>
+  <h1>ムービーつなぎ<small>v0.19</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -252,6 +252,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
       <button id="play" title="再生／停止 (Space)">▶ 再生</button>
       <button id="bNext" title="1コマ進む (→)">|▶</button>
       <button id="bEnd" title="最後へ (End)">⏭</button>
+      <button id="bStill" title="今のコマを JPEG で保存（出力サイズ。VTR・重ねた画像も入ります）">📷 静止画</button>
       <div class="tc" id="tc">00:00:00:00 <span>/ 00:00:00:00</span></div>
       <div class="sp"></div>
       <div id="prepMsg" title="コマの準備：終わると、クリックで飛んでもドラッグしても、すぐ絵が出ます"><span class="t"></span><span class="bar"><span></span></span></div>
@@ -2240,7 +2241,9 @@ function syncMedia(){
   }
   for (const [id, o] of overEls) if (!S.overs.some(v => v.id === id) && !o.v.paused) o.v.pause();
 }
+let stillBusy = false;
 function resizeCanvas(){
+  if (stillBusy) return;
   const [w, h] = outSize(); const k = Math.min(1, 960 / Math.max(w, h));
   const cw = Math.round(w*k), ch = Math.round(h*k);
   if (cv.width !== cw || cv.height !== ch){ cv.width = cw; cv.height = ch; }
@@ -2357,6 +2360,47 @@ $('#outLufs').onchange = e => { S.out.lufs = +e.target.value; renderInsp(); sche
 $('#outNorm').onchange = e => { S.out.norm = e.target.checked; scheduleSave(); };
 $('#bLevel').onclick = () => levelItems();
 $('#btnExport').onclick = () => doExport();
+// 今のコマを JPEG で：プレビューを一時的に出力サイズにして、動画がそのコマに落ち着いてから描く（小さい準備コマは使わない）
+function stillReady(){
+  const t = S.t, near = (el, src, fps) => el.readyState >= 2 && !el.seeking && Math.abs(el.currentTime - src) < 0.6 / (fps || 30);
+  const cur = clipAt(t);
+  if (cur){
+    const m = media(cur.c.mediaId);
+    if (m.kind !== 'image'){ const o = clipEls.get(cur.c.id); if (!o || !near(o.v, cur.c.in + (t - cur.start) * cur.c.speed, m.fps)) return false; }
+  }
+  const v = overAt(t);
+  if (v && overAmt(v, t) > 0.001){
+    const m = media(v.mediaId);
+    if (m.kind !== 'image'){ const o = overEls.get(v.id); if (!o || !near(o.v, clamp(v.in + (t - v.start), v.in, v.out), m.fps)) return false; }
+  }
+  return true;
+}
+async function saveStill(){
+  if (!S.clips.length){ toast('映像クリップがありません'); return; }
+  if (stillBusy || exporting) return;
+  stopPlay(); S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; render();
+  stillBusy = true; $('#bStill').disabled = true;
+  try {
+    const [W, H] = outSize(); cv.width = W; cv.height = H;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 4000){
+      syncMedia();
+      if (stillReady()){ await new Promise(r => setTimeout(r, 60)); if (stillReady()) break; }
+      await new Promise(r => setTimeout(r, 50));
+    }
+    if (!stillReady()) toast('動画のコマが間に合わず、近いコマで保存しました', 4000);
+    drawPreview();
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('画像を作れませんでした');
+    const cur = clipAt(S.t), stem = cur ? media(cur.c.mediaId).name.replace(/\.[^.]+$/, '') : 'frame';
+    const name = `${stem}_${tc(S.t).replace(/[:;.]/g, '-')}.jpg`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`静止画を保存しました：${name}（${W}×${H}）`);
+  } catch(e){ console.error(e); toast('静止画を保存できませんでした：' + (e.message || e), 5000); }
+  finally { stillBusy = false; $('#bStill').disabled = false; resizeCanvas(); render(); }
+}
+$('#bStill').onclick = saveStill;
 function step(n){ stopPlay(); const f = fpsv(); seekTo((Math.round(S.t * f) + n) / f); }
 
 window.addEventListener('keydown', e => {
