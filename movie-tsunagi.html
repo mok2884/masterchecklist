@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.21</small></h1>
+  <h1>ムービーつなぎ<small>v0.22</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -2841,6 +2841,7 @@ function modal(show){ $('#modal').style.display = show ? 'flex' : 'none'; if (!s
 let expT0 = 0, etaS = null;
 function fmtLeft(s){ s = Math.max(0, s); return s < 60 ? `${Math.max(1, Math.ceil(s))}秒` : `${Math.floor(s/60)}分${String(Math.round(s % 60)).padStart(2,'0')}秒`; }
 function prog(p, stage){
+  expBeat = performance.now();
   if (p != null){
     $('#prog div').style.width = (clamp(p,0,1)*100).toFixed(1) + '%';
     const el = (performance.now() - expT0) / 1000;
@@ -2851,6 +2852,40 @@ function prog(p, stage){
     }
   }
   if (stage != null) $('#mStage').textContent = stage;
+}
+/* 書き出しの「止まり」記録：進みが 1.5 秒以上止まったら、そのとき何をしていたかを数える。
+   ブラウザ自体が止まった（タイマーも動かない）のか、何かを待っているのかも分ける。終わったら表示に出す */
+const STEP_NAME = {'audio-mix':'音声をまとめる', 'audio-level':'音量の計算', 'audio-encode':'音声の圧縮', 'plan':'段取り', 'encoder-setup':'映像の圧縮の準備',
+  'open':'動画を開く', 'read':'動画を読む', 'vtr-read':'VTR を読む', 'draw':'画づくり', 'encode':'圧縮に渡す', 'encode-wait':'圧縮の待ち', 'tick':'ひと休み',
+  'flush':'圧縮の仕上げ', 'close':'動画を閉じる', 'copy-read':'そのままつなぐ部分の読み込み', 'mux':'ファイルにまとめる'};
+let expStep = 'plan', expBeat = 0;
+const stepTo = k => { expStep = k; };
+const rec = {timer:null, stall:{}, count:{}, blocked:0, blockedStep:{}, inStall:false, last:0, longest:{ms:0, step:''}, cur:0};
+function recStart(){
+  rec.stall = {}; rec.count = {}; rec.blocked = 0; rec.blockedStep = {}; rec.inStall = false; rec.longest = {ms:0, step:''}; rec.cur = 0;
+  expBeat = rec.last = performance.now(); expStep = 'plan';
+  clearInterval(rec.timer);
+  rec.timer = setInterval(() => {
+    const now = performance.now(), gap = now - rec.last; rec.last = now;
+    if (gap > 1500 && !document.hidden){ rec.blocked += gap - 500; rec.blockedStep[expStep] = (rec.blockedStep[expStep] || 0) + gap - 500; }
+    const idle = now - expBeat;
+    if (idle > 1500){
+      if (!rec.inStall){ rec.inStall = true; rec.count[expStep] = (rec.count[expStep] || 0) + 1; rec.stall[expStep] = (rec.stall[expStep] || 0) + 1500; }
+      rec.stall[expStep] = (rec.stall[expStep] || 0) + Math.min(gap, idle - 1500);
+      rec.cur = idle; if (idle > rec.longest.ms) rec.longest = {ms: idle, step: expStep};
+      const el = (now - expT0) / 1000;
+      $('#mEta').textContent = `ここまで ${fmtLeft(el)}・いま「${STEP_NAME[expStep] || expStep}」で ${Math.round(idle/1000)}秒 待っています`;
+    } else rec.inStall = false;
+  }, 500);
+}
+function recStop(){
+  clearInterval(rec.timer); rec.timer = null;
+  const parts = Object.entries(rec.stall).filter(([, ms]) => ms > 1000).sort((a, b) => b[1] - a[1])
+    .map(([k, ms]) => `${STEP_NAME[k] || k} ${rec.count[k] || 1}回・計${Math.round(ms/1000)}秒`);
+  const bl = rec.blocked > 1500 ? `ブラウザ自体が止まっていた時間 計${Math.round(rec.blocked/1000)}秒（${Object.entries(rec.blockedStep).sort((a,b)=>b[1]-a[1]).map(([k]) => STEP_NAME[k] || k).slice(0,2).join('・')}のとき）。` : '';
+  const txt = parts.length ? `止まっていたところ：${parts.join('、')}。${bl}` : (bl || '');
+  console.log('書き出しの止まり', JSON.stringify(rec));
+  return txt;
 }
 function openModal(title, note){
   expT0 = performance.now(); etaS = null; $('#mEta').textContent = '';
@@ -2889,7 +2924,7 @@ async function doExport(){
   stopPlay(); S.cropEdit = null; render();
   exporting = true; cancelExport = false; lastLoud = null;
   openModal('書き出し中', '書き出し中は、このタブを前面に出したままにしてください。');
-  hiddenMs = 0; hiddenAt = document.hidden ? performance.now() : null;
+  hiddenMs = 0; hiddenAt = document.hidden ? performance.now() : null; recStart();
   if (await wakeOn()) $('#mNote').textContent = '書き出しが終わるまで、画面が消えない（スリープしない）ようにしています。ほかの作業をしても大丈夫ですが、このウィンドウを最小化しないでおくと確実です。';
   try {
     const r = await exportTimeline(layout(), {}, (p, s) => prog(p, s));
@@ -2906,14 +2941,15 @@ async function doExport(){
     const tmTxt = r.tm ? `作り直した ${r.tm.n} コマの1コマあたり：読む ${r.tm.read.toFixed(0)}ms・画づくり ${r.tm.draw.toFixed(0)}ms・圧縮 ${r.tm.enc.toFixed(0)}ms（実時間は ${(1000/r.tm.fps).toFixed(0)}ms）。` : '';
     if (hiddenAt != null){ hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
     const hidTxt = hiddenMs > 3000 ? `このタブが見えていなかった時間 ${Math.round(hiddenMs/1000)}秒。` : '';
-    $('#mNote').textContent = tmTxt + hidTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
+    const stopTxt = recStop();
+    $('#mNote').textContent = stopTxt + tmTxt + hidTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
   } catch(err){
     console.error(err);
     $('#mTitle').textContent = '書き出しに失敗しました';
     $('#mStage').textContent = String(err && err.message || err);
     $('#mNote').textContent = '';
   } finally {
-    exporting = false; closeModalButtons(); wakeOff();
+    exporting = false; closeModalButtons(); wakeOff(); if (rec.timer){ const t = recStop(); if (t) $('#mNote').textContent = t + ' ' + $('#mNote').textContent; }
   }
 }
 // スーパースローの確認: このクリップだけ小さめに仕上げて見せる
@@ -2997,10 +3033,11 @@ async function exportTimeline(L, opts, report){
 
   // ---- 音声 ----
   report(0, '音声をまとめています');
-  const mix = await buildMix(L, base, T, opts, s => report(0.01, s));
+  stepTo('audio-mix'); const mix = await buildMix(L, base, T, opts, s => report(0.01, s));
   if (cancelExport) return null;
   report(0.03, '音量を整えています'); await nextTick();
-  if (!opts.noNorm) lastLoud = finishMix(mix); else limiter(mix, -1);
+  stepTo('audio-level'); if (!opts.noNorm) lastLoud = finishMix(mix); else limiter(mix, -1);
+  stepTo('audio-encode');
   const acfg = await pickAudioCodec();
   const aChunks = []; let aDesc = null, aErr = null;
   const ae = new AudioEncoder({
@@ -3018,7 +3055,7 @@ async function exportTimeline(L, opts, report){
     if (ae.encodeQueueSize > 64) await nextTick();
     if (aErr) throw aErr;
   }
-  await ae.flush(); ae.close();
+  await ae.flush(); ae.close(); stepTo('plan');
   if (aErr) throw aErr;
   if (cancelExport) return null;
 
@@ -3069,7 +3106,7 @@ async function exportTimeline(L, opts, report){
   let ve = null, vErr = null, encDesc = null, bucket = null, vcfg = null;
   const ensureEnc = async () => {
     if (ve) return;
-    vcfg = await pickVideoCodec(CW, CH, f, bitrate);
+    stepTo('encoder-setup'); vcfg = await pickVideoCodec(CW, CH, f, bitrate);
     ve = new VideoEncoder({
       output: (ch, md) => { const b = new Uint8Array(ch.byteLength); ch.copyTo(b); bucket.push({data:b, ts:ch.timestamp, key:ch.type === 'key'});
                             if (md && md.decoderConfig && md.decoderConfig.description) encDesc = toU8(md.decoderConfig.description); },
@@ -3166,9 +3203,9 @@ async function exportTimeline(L, opts, report){
     if (s.i1 <= s.i0){ s.samples = []; return; }
     const a = Math.max(0, srcAt(s.i0)), b = srcAt(s.i1);
     const useInterp = c.interp && sp < 1;
-    const it = await openFrames(m, a, b, sp);
+    stepTo('open'); const it = await openFrames(m, a, b, sp);
     let A = null, B = null, compAOf = null, compBOf = null;
-    const nxt = async () => { const q0 = performance.now(); const r = await it.next(); tm.read += performance.now() - q0; return r.done ? null : r.value; };
+    const nxt = async () => { stepTo('read'); const q0 = performance.now(); const r = await it.next(); stepTo('draw'); tm.read += performance.now() - q0; return r.done ? null : r.value; };
     const comp = (fr, canvas) => { compose(canvas.getContext('2d'), W, H, fr.src, fr.sw, fr.sh, fr.srcRot, c); };
     try {
       B = await nxt();
@@ -3200,7 +3237,7 @@ async function exportTimeline(L, opts, report){
           if (ovx){
             const am = overAmt(ovx, tAbs);
             if (am > 0.001){
-              const ofr = await overFrame(ovx, clamp(ovx.in + (tAbs - ovx.start), ovx.in, ovx.out));
+              stepTo('vtr-read'); const ofr = await overFrame(ovx, clamp(ovx.in + (tAbs - ovx.start), ovx.in, ovx.out));
               if (ofr) compose(oG, W, H, ofr.src, ofr.sw, ofr.sh, ofr.srcRot, ovx); else { oG.fillStyle = '#000'; oG.fillRect(0, 0, W, H); }
               drawScene(scG, W, H, out, oCv, ovx, am); out = scCv;
             }
@@ -3214,17 +3251,18 @@ async function exportTimeline(L, opts, report){
           }
         }
         const q1 = performance.now(); tm.draw += q1 - qd0;
-        encodeCanvas(out, i, i === s.i0 || (i - s.i0) % keyInt === 0);
-        await waitQ();
+        stepTo('encode'); encodeCanvas(out, i, i === s.i0 || (i - s.i0) % keyInt === 0);
+        stepTo('encode-wait'); await waitQ();
         tm.enc += performance.now() - q1; tm.n++;
         bump(useInterp ? 4 : 1);
-        if ((i & 7) === 0) await nextTick();
+        if ((i & 7) === 0){ stepTo('tick'); await nextTick(); }
       }
     } finally {
+      stepTo('close');
       if (A) A.close(); if (B) B.close();
       try { await it.return(); } catch(e){}
     }
-    await ve.flush();
+    stepTo('flush'); await ve.flush(); expBeat = performance.now();
     if (vErr) throw vErr;
     // 出力のタイムラインでの時刻 (90kHz)。B フレームがあっても扱えるように並べ直して DTS を決める
     const pts = bucket.map(x => Math.round(x.ts * VTS / 1e6));
@@ -3244,7 +3282,7 @@ async function exportTimeline(L, opts, report){
       if (cancelExport) return;
       const pres = dm.pres[i];
       if (s.toEnd && pres >= c.out + 1e-4) continue;
-      let data = (await rd.read(dm.offs[i], dm.size[i])).slice();
+      stepTo('copy-read'); let data = (await rd.read(dm.offs[i], dm.size[i])).slice();
       if (dm.lenSize !== 4) data = toLen4(data, dm.lenSize);
       const cto = Math.round((dm.cts[i] - dm.dts[i]) * VTS / dm.ts);
       minCto = Math.min(minCto, cto);
@@ -3287,6 +3325,7 @@ async function exportTimeline(L, opts, report){
   }
   for (let i = 1; i < vs.length; i++) if (vs[i].dts <= vs[i-1].dts) vs[i].dts = vs[i-1].dts + 1;
   for (const x of vs) if (x.comp < x.dts) x.comp = x.dts;
+  stepTo('mux');
   const blob = muxMP4({
     video:{samples:vs, desc:outAvcC, w:CW, h:CH, rot:outRot, mediaTime:Dmax, total:Math.round(T*VTS)},
     audio:{chunks:aChunks, desc:aDesc, codec:acfg.codec, bitrate:acfg.bitrate}
