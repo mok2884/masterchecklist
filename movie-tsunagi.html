@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.20</small></h1>
+  <h1>ムービーつなぎ<small>v0.21</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -333,7 +333,10 @@ let uid = 1;
 /* ---------- 小物 ---------- */
 const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
 const media = id => S.media.find(m => m.id === id);
-const nextTick = () => new Promise(r => setTimeout(r, 0));
+// 一息つく：タイマー（setTimeout）はタブが見えていないと 1 秒〜1 分に間引かれるので、間引かれない MessageChannel を使う
+const tickCh = new MessageChannel(), tickQ = [];
+tickCh.port1.onmessage = () => { const r = tickQ.shift(); if (r) r(); };
+const nextTick = () => new Promise(r => { tickQ.push(r); tickCh.port2.postMessage(0); });
 function refClip(){ return S.clips.find(c => c.id === S.refId) || S.clips[0] || null; }
 function fpsKey(){
   if (S.out.fps !== 'ref') return S.out.fps;
@@ -2497,7 +2500,7 @@ async function* decodeFrames(m, dm, a, b, opt = {}){
       if (!feeding && flushed) return;
       if (cancelExport && exporting) return;
       if (performance.now() - lastProg > STALL_MS) throw stallError();
-      await new Promise(r => { wake = r; setTimeout(sig, feeding && dec.decodeQueueSize < 6 ? 0 : 400); });
+      await new Promise(r => { wake = r; if (feeding && dec.decodeQueueSize < 6) nextTick().then(sig); else setTimeout(sig, 400); });
     }
   } finally {
     closed = true;
@@ -2872,6 +2875,12 @@ document.addEventListener('visibilitychange', () => {
     wakeLost = false; wakeOn();
   }
 });
+let hiddenMs = 0, hiddenAt = null;
+document.addEventListener('visibilitychange', () => {
+  if (!exporting) return;
+  if (document.hidden) hiddenAt = performance.now();
+  else if (hiddenAt != null){ hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
+});
 async function doExport(){
   if (!S.clips.length){ toast('映像クリップがありません'); return; }
   if (!('VideoEncoder' in window) || !('AudioEncoder' in window)){
@@ -2880,7 +2889,8 @@ async function doExport(){
   stopPlay(); S.cropEdit = null; render();
   exporting = true; cancelExport = false; lastLoud = null;
   openModal('書き出し中', '書き出し中は、このタブを前面に出したままにしてください。');
-  if (await wakeOn()) $('#mNote').textContent = '書き出しが終わるまで、画面が消えない（スリープしない）ようにしています。このタブは前に出したままにしてください。';
+  hiddenMs = 0; hiddenAt = document.hidden ? performance.now() : null;
+  if (await wakeOn()) $('#mNote').textContent = '書き出しが終わるまで、画面が消えない（スリープしない）ようにしています。ほかの作業をしても大丈夫ですが、このウィンドウを最小化しないでおくと確実です。';
   try {
     const r = await exportTimeline(layout(), {}, (p, s) => prog(p, s));
     if (!r) { modal(false); toast('書き出しを中止しました'); return; }
@@ -2894,7 +2904,9 @@ async function doExport(){
     const ld = lastLoud;
     if (r.tm) console.log('書き出しの内訳', r.tm);
     const tmTxt = r.tm ? `作り直した ${r.tm.n} コマの1コマあたり：読む ${r.tm.read.toFixed(0)}ms・画づくり ${r.tm.draw.toFixed(0)}ms・圧縮 ${r.tm.enc.toFixed(0)}ms（実時間は ${(1000/r.tm.fps).toFixed(0)}ms）。` : '';
-    $('#mNote').textContent = tmTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
+    if (hiddenAt != null){ hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
+    const hidTxt = hiddenMs > 3000 ? `このタブが見えていなかった時間 ${Math.round(hiddenMs/1000)}秒。` : '';
+    $('#mNote').textContent = tmTxt + hidTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
   } catch(err){
     console.error(err);
     $('#mTitle').textContent = '書き出しに失敗しました';
@@ -3127,7 +3139,12 @@ async function exportTimeline(L, opts, report){
     ve.encode(vf, {keyFrame: isKey}); vf.close();
     if (vErr) throw vErr;
   };
-  const waitQ = async () => { while (ve.encodeQueueSize > 6 && !vErr) await new Promise(r => setTimeout(r, 3)); };
+  // エンコーダーの待ち：1 コマ進むたびに届く知らせ（dequeue）で起きる。タイマーには頼らない
+  const waitQ = async () => {
+    while (ve.encodeQueueSize > 6 && !vErr){
+      await new Promise(r => { let d = false; const go = () => { if (!d){ d = true; ve.removeEventListener('dequeue', go); r(); } }; ve.addEventListener('dequeue', go); nextTick().then(() => { if (ve.encodeQueueSize <= 6 || vErr) go(); }); setTimeout(go, 50); });
+    }
+  };
 
   // VTR（映像2）のコマを順に取り出す
   const ovSt = new Map(), oCv = document.createElement('canvas'), scCv = document.createElement('canvas');
