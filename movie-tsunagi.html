@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.24</small></h1>
+  <h1>ムービーつなぎ<small>v0.25</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -2965,7 +2965,7 @@ async function doExport(){
     const hidTxt = hiddenMs > 3000 ? `このタブが見えていなかった時間 ${Math.round(hiddenMs/1000)}秒。` : '';
     const stopTxt = recStop();
     const ei = lastEncInfo; lastEncInfo = null;
-    const encTxt = ei ? `圧縮のしかた：${ei.name}${ei.fps ? `（試したときの速さ 1秒に${ei.fps}コマ）` : ''}${ei.all ? `。比べた結果：${ei.all.map(([n, v]) => `${n} ${v ? v + 'コマ' : '×'}`).join('／')}` : ''}。` : '';
+    const encTxt = ei ? `圧縮のしかた：${ei.name}${ei.fps ? `（試したときの速さ 1秒に${ei.fps}コマ）` : ''}${ei.all ? `。比べた結果：${ei.all.map(([n, v, w]) => `${n} ${v ? v + 'コマ' : '×'}${w ? `（${w}）` : ''}`).join('／')}` : ''}。` : '';
     $('#mNote').textContent = stopTxt + encTxt + tmTxt + hidTxt + (r.slowReads.length ? `※ 直接読めず再生しながら作った素材：${r.slowReads.join('、')}。` : '') + `ダウンロードフォルダに保存されました。${r.copied ? `そのままつないだクリップ ${r.copied} 本、作り直した部分 ${r.encodedSegs} か所。` : ''}` + (ld ? `音量：${isFinite(ld.after) ? ld.after.toFixed(1)+' LUFS' : '無音'}・ピーク ${isFinite(ld.peak) ? ld.peak.toFixed(1) : '−∞'} dBFS` + (ld.red > 0.5 ? `（ピークを最大 ${ld.red.toFixed(1)} dB 抑えました）` : '') : '');
   } catch(err){
     console.error(err);
@@ -3001,7 +3001,7 @@ async function previewInterp(c){
 
 /* 映像の圧縮：パソコンによって「ハードウェア／ソフトウェア」「速さ優先／画質優先」のどれが速いかが大きく違う。
    初めての大きさのときだけ、それぞれ 40 コマ試して一番速いものを選び、覚えておく */
-const ENC_KEY = 'movie-tsunagi.enc2';
+const ENC_KEY = 'movie-tsunagi.enc3';   // 試し方を変えたので、前の結果は使わない
 const ENC_MODES = [
   {hw:'prefer-hardware', lat:'realtime', name:'ハードウェア・速さ優先'},
   {hw:'prefer-hardware', lat:'quality',  name:'ハードウェア・画質優先'},
@@ -3010,31 +3010,44 @@ const ENC_MODES = [
 ];
 let encChoice = {}; try { encChoice = JSON.parse(localStorage.getItem(ENC_KEY) || '{}'); } catch(e){}
 let lastEncInfo = null;
-async function benchEncoder(cfg, W, H, f, N = 40, limitMs = 4000){
+async function benchEncoder(cfg, W, H, f, N = 40, limitMs = 5000){
+  // 立ち上がり（最初の数コマが出てくるまで）は数えない：パソコンによっては準備に数秒かかり、それは 1 回きりなので
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', {alpha:false});
-  let outN = 0, err = null;
-  const enc = new VideoEncoder({output: () => { outN++; }, error: e => { err = e; }});
+  let outN = 0, err = null, gotOut = null;
+  const enc = new VideoEncoder({output: () => { outN++; if (gotOut){ const r = gotOut; gotOut = null; r(); } }, error: e => { err = e; if (gotOut){ const r = gotOut; gotOut = null; r(); } }});
+  const frame = i => {
+    const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, `hsl(${i*9},60%,40%)`); gr.addColorStop(1, `hsl(${i*9+180},60%,55%)`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 60; k++){ g.fillStyle = `hsl(${(k*37+i*5)%360},70%,${30+(k%5)*10}%)`; g.fillRect((k*97 + i*13) % W, (k*53 + i*7) % H, W/12, H/18); }
+    g.fillStyle = '#fff'; g.font = `${Math.round(H/8)}px sans-serif`; g.fillText('TEST ' + i, W*0.1 + i*3, H*0.55);
+    return new VideoFrame(c, {timestamp: Math.round(i*1e6/f), duration: Math.round(1e6/f)});
+  };
+  const timeout = (p, ms, why) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(why)), ms))]);
   try {
-    enc.configure(cfg);
+    try { enc.configure(cfg); } catch(e){ return {fps:0, why:'設定できない'}; }
+    // 立ち上げ：3 コマ入れて、全部出てくるまで待つ（最長 12 秒）
+    for (let i = 0; i < 3; i++){ const vf = frame(i); enc.encode(vf, {keyFrame: i === 0}); vf.close(); }
+    const fl0 = enc.flush(); fl0.catch(() => {});
+    try { await timeout(fl0, 12000, 'warm'); } catch(e){ return {fps:0, why: err ? 'エラー' : '立ち上がらない'}; }
+    if (err) return {fps:0, why:'エラー'};
+    // ここから計る
+    outN = 0;
     const t0 = performance.now();
     for (let i = 0; i < N; i++){
-      // 動きと細かさのある絵（平らな絵だと速く出すぎる）
-      const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, `hsl(${i*9},60%,40%)`); gr.addColorStop(1, `hsl(${i*9+180},60%,55%)`);
-      g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      for (let k = 0; k < 60; k++){ g.fillStyle = `hsl(${(k*37+i*5)%360},70%,${30+(k%5)*10}%)`; g.fillRect((k*97 + i*13) % W, (k*53 + i*7) % H, W/12, H/18); }
-      g.fillStyle = '#fff'; g.font = `${Math.round(H/8)}px sans-serif`; g.fillText('ムービーつなぎ ' + i, W*0.1 + i*3, H*0.55);
-      const vf = new VideoFrame(c, {timestamp: Math.round(i*1e6/f), duration: Math.round(1e6/f)});
-      enc.encode(vf, {keyFrame: i % 30 === 0}); vf.close();
-      while (enc.encodeQueueSize > 6 && !err){ if (performance.now() - t0 > limitMs) throw new Error('slow'); await new Promise(r => { enc.addEventListener('dequeue', r, {once:true}); setTimeout(r, 50); }); }
-      if (err) throw err;
+      const vf = frame(i + 3); enc.encode(vf, {keyFrame: i % 30 === 0}); vf.close();
+      while (enc.encodeQueueSize > 6 && !err){
+        if (performance.now() - t0 > limitMs) return {fps: outN / (limitMs/1000), why:'遅い'};
+        await new Promise(r => { enc.addEventListener('dequeue', r, {once:true}); setTimeout(r, 50); });
+      }
+      if (err) return {fps:0, why:'エラー'};
     }
-    const fl = enc.flush();
-    const to = new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), Math.max(300, limitMs - (performance.now() - t0))));
-    await Promise.race([fl, to]); fl.catch(() => {});
-    if (err || outN < N) throw err || new Error('few');
-    return N / ((performance.now() - t0) / 1000);          // 1 秒あたりのコマ数
-  } catch(e){ return 0; }
+    const fl = enc.flush(); fl.catch(() => {});
+    try { await timeout(fl, Math.max(500, limitMs - (performance.now() - t0)), 'slow'); }
+    catch(e){ const el = (performance.now() - t0) / 1000; return {fps: outN / el, why:'遅い'}; }
+    if (err) return {fps:0, why:'エラー'};
+    return {fps: outN / ((performance.now() - t0) / 1000), why:null};
+  } catch(e){ return {fps:0, why:'エラー'}; }
   finally { try { enc.close(); } catch(e){} }
 }
 async function chooseVideoEncoder(W, H, f, bitrate, report){
@@ -3051,12 +3064,12 @@ async function chooseVideoEncoder(W, H, f, bitrate, report){
   let best = null;
   for (let k = 0; k < cands.length; k++){
     report && report(`このパソコンで一番速い圧縮のしかたを調べています（初めてだけ・${k+1}/${cands.length}）`);
-    const fps = await benchEncoder(cands[k].cfg, W, H, f);
-    cands[k].fps = fps;
-    if (fps > 0 && (!best || fps > best.fps)) best = cands[k];
+    const r = await benchEncoder(cands[k].cfg, W, H, f);
+    cands[k].fps = r.fps; cands[k].why = r.why;
+    if (r.fps > 0 && (!best || r.fps > best.fps)) best = cands[k];
   }
   if (!best) best = cands[cands.length - 1];
-  encChoice[key] = {name: best.md.name, fps: Math.round(best.fps || 0), all: cands.map(x => [x.md.name, Math.round(x.fps || 0)])};
+  encChoice[key] = {name: best.md.name, fps: Math.round(best.fps || 0), all: cands.map(x => [x.md.name, Math.round(x.fps || 0), x.why || ''])};
   try { localStorage.setItem(ENC_KEY, JSON.stringify(encChoice)); } catch(e){}
   console.log('圧縮のしかたの比較', key, JSON.stringify(encChoice[key].all));
   return {cfg: best.cfg, info: {name: best.md.name, fps: Math.round(best.fps || 0), all: encChoice[key].all}};
