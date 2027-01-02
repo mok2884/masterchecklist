@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.19</small></h1>
+  <h1>ムービーつなぎ<small>v0.20</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -2445,23 +2445,42 @@ window.addEventListener('beforeunload', e => { if (S.clips.length){ e.preventDef
    ・それ以外（webm など）：見えない video 要素で再生しながら拾う
    どちらも {t: 素材の時刻(秒), src, sw, sh, srcRot, close()} を順に返す
    ==================================================================== */
-async function* decodeFrames(m, dm, a, b){
-  const N = dm.n, P = dm.pres;
+// 解読した VideoFrame は、すぐ自前のキャンバスに写して閉じる（パソコンの GPU 解読は持てるコマ数が少なく、
+// 持ちすぎると解読が止まったまま動かなくなる）。数秒コマが出てこなければ「止まった」として知らせる
+const STALL_MS = 6000;
+function stallError(){ const e = new Error('直接の読み込みが止まりました'); e.stall = true; return e; }
+async function* decodeFrames(m, dm, a, b, opt = {}){
+  const copy = opt.copy !== false, N = dm.n, P = dm.pres;
   // a より前で一番近いキーフレームから
   let k0 = -1;
   for (const i of dm.keysByPres){ if (P[i] <= a + 1e-4) k0 = i; else break; }
   if (k0 < 0) k0 = dm.keysByPres[0];
   if (k0 == null) return;
-  const q = []; let err = null, wake = null, flushed = false;
+  const q = []; let err = null, wake = null, flushed = false, closed = false, lastProg = performance.now();
   const sig = () => { if (wake){ const w = wake; wake = null; w(); } };
-  const dec = new VideoDecoder({output: fr => { q.push(fr); sig(); }, error: e => { err = e; sig(); }});
+  const pool = [];
+  const toCanvas = fr => {                    // 写して、元のコマはすぐ返す
+    const w = fr.displayWidth, h = fr.displayHeight;
+    let c = pool.pop(); if (!c || c.width !== w || c.height !== h){ c = document.createElement('canvas'); c.width = w; c.height = h; }
+    c.getContext('2d', {alpha:false}).drawImage(fr, 0, 0, w, h);
+    const t = fr.timestamp; fr.close();
+    return {t, src: c, back(){ if (pool.length < 10) pool.push(c); }};
+  };
+  const dec = new VideoDecoder({output: fr => {
+    lastProg = performance.now();
+    if (closed){ fr.close(); return; }
+    if (copy){ try { q.push(toCanvas(fr)); } catch(e){ try { fr.close(); } catch(_){} err = err || e; } }
+    else q.push({t: fr.timestamp, src: fr, back(){ try{ fr.close(); }catch(e){} }});
+    sig();
+  }, error: e => { err = e; sig(); }});
+  const QMAX = copy ? 6 : 2;
   dec.addEventListener('dequeue', sig);
   dec.configure(dm.vcfg);
   const rd = new Reader(m.file); let i = k0, feeding = true;
   const stopAt = b + 0.6;
   try {
     while (true){
-      while (feeding && dec.decodeQueueSize < 6 && q.length < 6){
+      while (feeding && dec.decodeQueueSize < 6 && q.length < QMAX){
         if (i >= N || dm.dtsSec(i) > stopAt){ feeding = false; dec.flush().then(() => { flushed = true; sig(); }, e => { err = err || e; sig(); }); break; }
         const data = await rd.read(dm.offs[i], dm.size[i]);
         dec.decode(new EncodedVideoChunk({type: dm.key[i] ? 'key' : 'delta', timestamp: Math.round(P[i]*1e6), duration: Math.round(dm.dur[i]/dm.ts*1e6), data}));
@@ -2469,22 +2488,27 @@ async function* decodeFrames(m, dm, a, b){
       }
       if (err) throw err;
       if (q.length){
-        const fr = q.shift();
-        yield {t: fr.timestamp/1e6, src: fr, sw: fr.displayWidth, sh: fr.displayHeight, srcRot: dm.rot, close(){ try{ fr.close(); }catch(e){} }};
+        const x = q.shift(); let done = false;
+        const sw = copy ? x.src.width : x.src.displayWidth, sh = copy ? x.src.height : x.src.displayHeight;
+        yield {t: x.t/1e6, src: x.src, sw, sh, srcRot: dm.rot, close(){ if (!done){ done = true; x.back(); } }};
+        lastProg = performance.now();          // 使う側が待たせていた時間は数えない
         continue;
       }
       if (!feeding && flushed) return;
-      await new Promise(r => { wake = r; if (feeding && dec.decodeQueueSize < 6) setTimeout(sig, 0); });
+      if (cancelExport && exporting) return;
+      if (performance.now() - lastProg > STALL_MS) throw stallError();
+      await new Promise(r => { wake = r; setTimeout(sig, feeding && dec.decodeQueueSize < 6 ? 0 : 400); });
     }
   } finally {
-    for (const fr of q) try{ fr.close(); }catch(e){}
+    closed = true;
+    for (const x of q) x.back();
     try { dec.close(); } catch(e){}
   }
 }
 async function* playFrames(m, a, b, rate){
   const v = document.createElement('video');
   v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = m.url;
-  await once(v, 'loadedmetadata', 20000);
+  await once(v, 'loadedmetadata', 10000);
   const q = []; let done = false, err = null, wake = null;
   const sig = () => { if (wake){ const w = wake; wake = null; w(); } };
   const pool = [];
@@ -2495,8 +2519,8 @@ async function* playFrames(m, a, b, rate){
     q.push({t, src:c, sw:c.width, sh:c.height, srcRot:0, close(){ if (pool.length < 12) pool.push(c); }});
     sig();
   };
-  try { v.currentTime = a + 0.0005; await once(v, 'seeked', 20000); }
-  catch(e){ if (v.readyState < 2) await once(v, 'loadeddata', 20000); }
+  try { v.currentTime = a + 0.0005; await once(v, 'seeked', 8000); }
+  catch(e){ if (v.readyState < 2) await once(v, 'loadeddata', 8000); }
   grab(v.currentTime);
   let lastCb = performance.now();
   const onFrame = (now, md) => {
@@ -2525,7 +2549,8 @@ async function* playFrames(m, a, b, rate){
       }
       if (err) throw err;
       if (done) return;
-      await new Promise(r => wake = r);
+      if (cancelExport && exporting) return;
+      await new Promise(r => { wake = r; setTimeout(sig, 400); });
     }
   } finally {
     done = true; clearInterval(wd); v.pause(); v.removeAttribute('src'); v.load();
@@ -2560,8 +2585,9 @@ const PX = {
   async build(m){
     const px = {t: [], img: [], rot: 0, done: false, pct: 0, t0: performance.now()}; m.px = px;
     const dm = await demux(m);
-    const useDec = dm && dm.editOK && dm.n > 0 && await decoderOK(dm);
-    const it = useDec ? decodeFrames(m, dm, 0, dm.endPres + 1) : playFrames(m, 0, m.duration, 2);
+    const endT = dm && dm.endPres ? dm.endPres + 1 : m.duration;
+    const open = async from => (dm && dm.n > 0) ? openFrames(m, from, endT, 2, {copy:false}) : playFrames(m, from, m.duration, 2);
+    let it = await open(0), lastT = -1;
     const total = Math.max(1, Math.round(m.duration * (m.fps || 30)));
     const step = Math.max(1, Math.ceil(total / this.MAXF));
     const k = Math.min(1, this.LONG / Math.max(m.w, m.h, 1));
@@ -2575,8 +2601,16 @@ const PX = {
     };
     let i = 0, shown = 0;
     try {
-      for await (const fr of it){
-        while (exporting) await new Promise(r => setTimeout(r, 300));
+      while (true){
+        if (exporting){                             // 書き出し中は解読を手放す（GPU の取り合いで止まらないように）。終わったら続きから
+          try { await it.return(); } catch(e){}
+          while (exporting) await new Promise(r => setTimeout(r, 300));
+          it = await open(Math.max(0, lastT + 1e-3));
+        }
+        const r = await it.next(); if (r.done) break;
+        const fr = r.value;
+        if (fr.t <= lastT + 1e-4){ fr.close(); continue; }
+        lastT = fr.t;
         if (i++ % step === 0){
           const w = Math.max(2, Math.round(fr.sw * k)), h = Math.max(2, Math.round(fr.sh * k));
           let oc = pool.pop(); if (!oc || oc.width !== w || oc.height !== h) oc = new OffscreenCanvas(w, h);
@@ -2633,6 +2667,7 @@ const PX = {
 // 直接読めるか（読めないときは、その理由）。素材リストと書き出しの画面に出す
 async function readMode(m){
   if (m.read) return m.read;
+  if (m.decStall) return m.read = {direct:false, why:'直接読むと止まったので、再生しながら読む方法に切り替えた'};
   if (m.kind === 'image') return m.read = {direct:true};
   const dm = await demux(m);
   let why = null;
@@ -2646,10 +2681,28 @@ async function readMode(m){
 }
 function codecName(c){ return /^avc/.test(c) ? 'H.264' : /^(hvc|hev)/.test(c) ? 'H.265' : /^av01/.test(c) ? 'AV1' : /^vp09/.test(c) ? 'VP9' : c; }
 async function* imageFrames(m, a){ yield {t: a, src: m.bmp, sw: m.w, sh: m.h, srcRot: 0, close(){}}; }
-async function openFrames(m, a, b, speed){
+function markStall(m){
+  if (m.decStall) return;
+  m.decStall = true; m.read = {direct:false, why:'直接読むと止まったので、再生しながら読む方法に切り替えた'};
+  console.warn('直接の読み込みが止まった', m.name);
+  toast(`${m.name}：直接の読み込みが止まったので、再生しながら読む方法に切り替えました（少し遅くなります）`, 6000);
+  renderBin();
+}
+async function* safeFrames(m, dm, a, b, speed, opt){
+  let last = -1e9;
+  try {
+    for await (const fr of decodeFrames(m, dm, a, b, opt)){ last = fr.t; yield fr; }
+    return;
+  } catch(e){ if (!e || !e.stall) throw e; }
+  markStall(m);
+  for await (const fr of playFrames(m, last > -1e8 ? last + 1e-3 : a, b, clamp(speed, 1, 4))){
+    if (fr.t > last + 1e-4) yield fr; else fr.close();
+  }
+}
+async function openFrames(m, a, b, speed, opt){
   if (m.kind === 'image') return imageFrames(m, a);
   const dm = await demux(m);
-  if (dm && dm.editOK && await decoderOK(dm)) return decodeFrames(m, dm, a, b);
+  if (!m.decStall && dm && dm.editOK && await decoderOK(dm)) return safeFrames(m, dm, a, b, speed, opt);
   return playFrames(m, a, b, clamp(speed, 1, 4));
 }
 
