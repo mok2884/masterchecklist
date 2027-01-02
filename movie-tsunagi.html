@@ -170,7 +170,7 @@ body.scrubbing,body.scrubbing *{cursor:ew-resize !important}
 </head>
 <body>
 <header>
-  <h1>ムービーつなぎ<small>v0.23</small></h1>
+  <h1>ムービーつなぎ<small>v0.24</small></h1>
   <div class="grp">
     <button id="btnAdd" class="pri">素材を追加</button>
     <button id="btnFolder" title="動画を入れた作業フォルダを開きます。編集データはそのフォルダに自動で保存され、開き直すと続きから編集できます">フォルダを開く</button>
@@ -2167,8 +2167,14 @@ function setVol(o, g){
   else { o.v.muted = g <= 0; o.v.volume = clamp(g, 0, 1); }
 }
 function clockNow(){ return actx && actx.state === 'running' ? actx.currentTime : performance.now()/1000; }
+// 飛ぶのに時間がかかるパソコンでも追いかけっこにならないよう、再生中の時刻は「映像が実際にどこまで進んだか」に合わせる。
+// 映像がまだ出せないあいだは時刻を止めて待つ
+let playWait = false, needSeek = false;
+// 先読み用：その要素で前回、飛ぶのに何秒かかったか
+function seekEl(el, t){ el.__seekAt = performance.now(); el.currentTime = t; if (!el.__seekHook){ el.__seekHook = true; el.addEventListener('seeked', () => { if (el.__seekAt){ el.__seekCost = Math.min(3, (performance.now() - el.__seekAt) / 1000); el.__seekAt = 0; } }); } }
 function startPlay(){
   if (!S.clips.length && !S.audios.length) return;
+  playWait = true; needSeek = true;
   if (S.cropEdit || S.boxEdit || S.gfxEdit){ S.cropEdit = null; S.boxEdit = null; S.gfxEdit = null; render(); }
   ensureActx();
   if (S.t >= totalDur() - 1e-3) S.t = 0;
@@ -2182,7 +2188,7 @@ function stopPlay(){
 }
 function seekTo(t){
   S.t = clamp(t, 0, totalDur());
-  if (S.playing){ playClock0 = clockNow(); playT0 = S.t; }
+  if (S.playing){ playClock0 = clockNow(); playT0 = S.t; needSeek = true; playWait = true; }
   updatePlayhead();
 }
 function syncMedia(){
@@ -2198,29 +2204,32 @@ function syncMedia(){
     if (v.preservesPitch !== pp){ v.preservesPitch = pp; v.webkitPreservesPitch = pp; }
     setVol(o, c.mute ? 0 : c.gain * studioDuck(S.t));
     if (S.playing){
-      if (v.paused){ if (Math.abs(v.currentTime - src) > 0.03) v.currentTime = src; v.play().catch(()=>{}); }
-      else if (Math.abs(v.currentTime - src) > 0.2 && !v.seeking) v.currentTime = src;
+      // 飛ぶのは「再生を始めたとき・再生中に位置を変えたとき・このクリップに入ったとき」だけ。ずれを見つけて追いかけることはしない
+      // 大きくずれていたら一度だけ飛ぶ（飛んでいるあいだは時刻が止まって待つので、追いかけっこにはならない）
+      if (!v.seeking && Math.abs(v.currentTime - src) > ((needSeek || v.paused) ? 0.03 : 0.5)) seekEl(v, src);
+      needSeek = false;
+      if (v.paused && !v.ended) v.play().catch(()=>{});
     } else {
       if (!v.paused) v.pause();
       if (Math.abs(v.currentTime - src) > 0.004 && !v.seeking && !scrubMoving()) v.currentTime = src + 0.001;
     }
     const i = L.indexOf(cur), nx = L[i+1];
-    if (S.playing && nx && cur.end - S.t < 1.5 && media(nx.c.mediaId).kind !== 'image'){
+    if (S.playing && nx && cur.end - S.t < 3 && media(nx.c.mediaId).kind !== 'image'){
       const on = getEl(clipEls, nx.c, 'video');
-      if (on.v.paused && !on.v.seeking && Math.abs(on.v.currentTime - nx.c.in) > 0.03) on.v.currentTime = nx.c.in;
+      if (on.v.paused && !on.v.seeking && Math.abs(on.v.currentTime - nx.c.in) > 0.03) seekEl(on.v, nx.c.in);
     }
   }
   for (const a of S.audios){
     const len = a.out - a.in;
-    const active = S.playing && S.t >= a.start && S.t < a.start + len;
+    const active = S.playing && !playWait && S.t >= a.start && S.t < a.start + len;
     const near = S.playing && a.start > S.t && a.start - S.t < 1.5;
     if (!active && !near){ const o = audEls.get(a.id); if (o && !o.v.paused) o.v.pause(); continue; }
     const o = getEl(audEls, a, 'audio');
     setVol(o, a.gain);
     if (active){
       const src = a.in + (S.t - a.start);
-      if (o.v.paused){ if (Math.abs(o.v.currentTime - src) > 0.03) o.v.currentTime = src; o.v.play().catch(()=>{}); }
-      else if (Math.abs(o.v.currentTime - src) > 0.12 && !o.v.seeking) o.v.currentTime = src;
+      if (o.v.paused){ if (Math.abs(o.v.currentTime - src) > 0.03 && !o.v.seeking) seekEl(o.v, src); o.v.play().catch(()=>{}); }
+      else if (Math.abs(o.v.currentTime - src) > 0.25 && !o.v.seeking) seekEl(o.v, src + (o.v.__seekCost || 0));   // 飛ぶ時間の分だけ先へ
     } else if (o.v.paused && !o.v.seeking && Math.abs(o.v.currentTime - a.in) > 0.03) o.v.currentTime = a.in;
   }
   for (const [id, o] of audEls) if (!S.audios.some(a => a.id === id) && !o.v.paused) o.v.pause();
@@ -2234,9 +2243,10 @@ function syncMedia(){
     const o = getEl(overEls, v, 'video'), el = o.v;
     setVol(o, media(v.mediaId).noAudio ? 0 : v.gain * balGains(v).vtr);
     const src = clamp(v.in + (S.t - v.start), v.in, v.out);
-    if (active && S.playing){
-      if (el.paused){ if (Math.abs(el.currentTime - src) > 0.03) el.currentTime = src; el.play().catch(()=>{}); }
-      else if (Math.abs(el.currentTime - src) > 0.2 && !el.seeking) el.currentTime = src;
+    if (active && S.playing && playWait){ if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - src) > 0.03) seekEl(el, src); }
+    else if (active && S.playing){
+      if (el.paused){ if (Math.abs(el.currentTime - src) > 0.03 && !el.seeking) seekEl(el, src); el.play().catch(()=>{}); }
+      else if (Math.abs(el.currentTime - src) > 0.35 && !el.seeking) seekEl(el, Math.min(v.out, src + (el.__seekCost || 0)));
     } else if (active){
       if (!el.paused) el.pause();
       if (Math.abs(el.currentTime - src) > 0.004 && !el.seeking && !scrubMoving()) el.currentTime = src + 0.001;
@@ -2331,7 +2341,19 @@ function showPrep(){
 }
 function tick(){
   if (S.playing){
-    S.t = playT0 + (clockNow() - playClock0);
+    const cur = clipAt(S.t), m0 = cur && media(cur.c.mediaId);
+    const o = cur && m0.kind === 'video' ? clipEls.get(cur.c.id) : null, v = o && o.v;
+    if (v && v.ended){ S.t = cur.end + 1e-4; playWait = false; playT0 = S.t; playClock0 = clockNow(); }
+    else if (v && (v.seeking || v.paused || v.readyState < 3)){          // まだ出せない：時刻を止めて待つ
+      playWait = true; playT0 = S.t; playClock0 = clockNow();
+    } else if (v){                                                       // 映像が進んだぶんだけ進める
+      const vt = cur.start + (v.currentTime - cur.c.in) / cur.c.speed;
+      if (vt >= cur.start - 0.1 && vt <= cur.end + 0.2 && vt > S.t - 0.5) S.t = Math.max(S.t, vt);
+      else S.t = playT0 + (clockNow() - playClock0);
+      playWait = false; playT0 = S.t; playClock0 = clockNow();
+    } else {                                                             // 画像・すき間・音だけ：時計で進める
+      playWait = false; S.t = playT0 + (clockNow() - playClock0);
+    }
     const end = totalDur();
     if (S.t >= end){ S.t = end; stopPlay(); }
     const x = S.t * S.pps - tlwrap.scrollLeft;
